@@ -367,12 +367,7 @@ class ActionsKreaTools extends CommonHookActions
 	}
 
 	/* Add here any other hooked methods... */
-
-	function formObjectOptions($parameters, $object, &$action)
-	{
-		include_once(__DIR__ . '/formobjectoptions.inc.php');
-	}
-
+	
 	function printTopRightMenu($parameters)
 	{
 		global $langs, $conf, $db;

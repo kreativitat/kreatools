@@ -52,7 +52,7 @@ class ProductDismantleController extends CommonObject
 		}
 	}
 
-	private function productInDismantleCategory($productId)
+	public function productInDismantleCategory($productId)
 	{
 		dol_syslog(__METHOD__, LOG_DEBUG);
 
@@ -72,7 +72,7 @@ class ProductDismantleController extends CommonObject
 		return false;
 	}
 
-	public function produceAndConsume($bomId)
+	public function produceAndConsume($bomId, $qtyMovement)
 	{
 		dol_syslog(__METHOD__, LOG_DEBUG);
 
@@ -139,15 +139,15 @@ class ProductDismantleController extends CommonObject
 				// Determine the direction of stock movement
 				// For consuming, quantity should be negative (you're removing from stock)
 				// For producing, quantity should be positive (you're adding to stock)
-				$qty = $item['qty'];
+				$qty = $item['qty'] * $qtyMovement;
 
 				// Correct the logic for stock movement based on the action
 				if ($arrayname == 'arraytoconsume') {
 					// Consume product (remove from stock)
-					$result = $stockmove->livraison($user, $item['objectid'], $item['fk_warehouse'], abs($qty), 0, "Consume for MO", dol_now());
+					$result = $stockmove->livraison($user, $item['objectid'], $item['fk_warehouse'], $qty, 0, "Consume for MO", dol_now());
 				} else {
 					// Produce product (add to stock)
-					$result = $stockmove->reception($user, $item['objectid'], $item['fk_warehouse'], abs($qty), 0, "Produce for MO", dol_now());
+					$result = $stockmove->reception($user, $item['objectid'], $item['fk_warehouse'], $qty, 0, "Produce for MO", dol_now());
 				}
 
 				if ($result <= 0) {

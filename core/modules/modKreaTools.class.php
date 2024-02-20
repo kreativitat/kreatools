@@ -88,7 +88,7 @@ class modKreaTools extends DolibarrModules
 		// Define some features supported by module (triggers, login, substitutions, menus, css, etc...)
 		$this->module_parts = array(
 			// Set this to 1 if module has its own trigger directory (core/triggers)
-			'triggers' => 0,
+			'triggers' => 1,
 			// Set this to 1 if module has its own login method file (core/login)
 			'login' => 0,
 			// Set this to 1 if module has its own substitution function file (core/substitutions)
@@ -297,19 +297,19 @@ class modKreaTools extends DolibarrModules
 		// Add here entries to declare new menus
 		/* BEGIN MODULEBUILDER TOPMENU */
 		$this->menu[$r++] = array(
-		//	'fk_menu' => '', // '' if this is a top menu. For left menu, use 'fk_mainmenu=xxx' or 'fk_mainmenu=xxx,fk_leftmenu=yyy' where xxx is mainmenucode and yyy is a leftmenucode
-		//	'type' => 'top', // This is a Top menu entry
-		//	'titre' => 'ModuleKreaToolsName',
-		//	'prefix' => img_picto('', $this->picto, 'class="pictofixedwidth valignmiddle"'),
-		//	'mainmenu' => 'kreatools',
-		//	'leftmenu' => '',
-		//	'url' => '/kreatools/kreatoolsindex.php',
-		//	'langs' => 'kreatools@kreatools', // Lang file to use (without .lang) by module. File must be in langs/code_CODE/ directory.
-		//	'position' => 1000 + $r,
-		//	'enabled' => 'isModEnabled("kreatools")', // Define condition to show or hide menu entry. Use 'isModEnabled("kreatools")' if entry must be visible if module is enabled.
-		//	'perms' => '1', // Use 'perms'=>'$user->hasRight("kreatools", "myobject", "read")' if you want your menu with a permission rules
-		//	'target' => '',
-		//	'user' => 2, // 0=Menu for internal users, 1=external users, 2=both
+			//	'fk_menu' => '', // '' if this is a top menu. For left menu, use 'fk_mainmenu=xxx' or 'fk_mainmenu=xxx,fk_leftmenu=yyy' where xxx is mainmenucode and yyy is a leftmenucode
+			//	'type' => 'top', // This is a Top menu entry
+			//	'titre' => 'ModuleKreaToolsName',
+			//	'prefix' => img_picto('', $this->picto, 'class="pictofixedwidth valignmiddle"'),
+			//	'mainmenu' => 'kreatools',
+			//	'leftmenu' => '',
+			//	'url' => '/kreatools/kreatoolsindex.php',
+			//	'langs' => 'kreatools@kreatools', // Lang file to use (without .lang) by module. File must be in langs/code_CODE/ directory.
+			//	'position' => 1000 + $r,
+			//	'enabled' => 'isModEnabled("kreatools")', // Define condition to show or hide menu entry. Use 'isModEnabled("kreatools")' if entry must be visible if module is enabled.
+			//	'perms' => '1', // Use 'perms'=>'$user->hasRight("kreatools", "myobject", "read")' if you want your menu with a permission rules
+			//	'target' => '',
+			//	'user' => 2, // 0=Menu for internal users, 1=external users, 2=both
 		);
 		/* END MODULEBUILDER TOPMENU */
 		/* BEGIN MODULEBUILDER LEFTMENU MYOBJECT */

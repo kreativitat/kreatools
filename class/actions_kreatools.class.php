@@ -367,7 +367,7 @@ class ActionsKreaTools extends CommonHookActions
 	}
 
 	/* Add here any other hooked methods... */
-	
+
 	function printTopRightMenu($parameters)
 	{
 		global $langs, $conf, $db;
@@ -377,6 +377,7 @@ class ActionsKreaTools extends CommonHookActions
 
 		$this->resprints = "";
 
+		$conf->global->MAIN_HTML_FOOTER = (!empty($conf->global->MAIN_HTML_FOOTER) ? $conf->global->MAIN_HTML_FOOTER : '');
 		$conf->global->MAIN_HTML_FOOTER .= '<script src="' . dol_buildpath("/kreatools/js/jquery.tableToExcel.js", 1) . '"></script>
 
 				<script type="text/javascript">

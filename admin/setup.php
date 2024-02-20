@@ -99,28 +99,12 @@ if (!class_exists('FormSetup')) {
 $formSetup = new FormSetup($db);
 
 
-// Enter here all parameters in your setup page
 
-if (isModEnabled('categorie') && isModEnabled('bom') && isModEnabled('mrp')) {
 
-	// Setup conf for a selection of a boolean
-	$formSetup->newItem('KREATOOLS_AUTO_DISMATLE_PRODUCTS_FROM_BOM')->setAsYesNo();
+$setupnotempty += count($formSetup->items);
 
-	// Setup conf for a selection of a product
+$dirmodels = array_merge(array('/'), (array) $conf->modules_parts['models']);
 
-	$formcategory = new FormCategory($db);
-	$type = Categorie::TYPE_PRODUCT;
-	$TField = $formcategory->select_all_categories($type, '', '', 64, 0, 1);
-	$responseString = json_encode($TField, JSON_PRETTY_PRINT);
-	dol_syslog("arraytoconsume: $responseString");
-	$item = $formSetup->newItem('KREATOOLS_PRODUCT_DISMANTLE_CATEGORY');
-	$item->setAsSelect($TField);
-	$item->defaultFieldValue = '';
-
-	$setupnotempty += count($formSetup->items);
-
-	$dirmodels = array_merge(array('/'), (array) $conf->modules_parts['models']);
-}
 
 /*
  * Actions

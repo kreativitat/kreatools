@@ -5,7 +5,7 @@
  * - Frédéric France <frederic.france@netlogic.fr> (2023)
  *
  * The contributions by the above authors are subject to the GNU General Public License.
- * Subsequent modifications and extensions in 2023 are the property of Kreativitat <mail@kreativitat.com>.
+ * Subsequent modifications and extensions in 2023 are the property of Kreativität Works <mail@kreativitat.com>.
  *
  * This modified software is the property of Kreativitat. Use of this software is subject
  * to authorization and payment as stipulated by Kreativitat. Unauthorized use, duplication,

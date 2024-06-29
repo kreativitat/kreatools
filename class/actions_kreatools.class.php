@@ -1,5 +1,5 @@
 <?php
-/* Copyright (C) 2024 SuperAdmin <mail@kreativitat.com>
+/* Copyright (C) 2024 Kreativität Works <mail@kreativitat.com>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by

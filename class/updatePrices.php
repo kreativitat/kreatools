@@ -1,6 +1,6 @@
 <?php
 /*
- * Copyright (C) 2023 Kreativitat <mail@kreativitat.com>
+ * Copyright (C) 2023 Kreativität Works <mail@kreativitat.com>
  *
  * This software is the property of Kreativitat. Use of this software is subject
  * to authorization and payment as stipulated by Kreativitat. Unauthorized use,

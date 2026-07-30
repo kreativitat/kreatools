@@ -1,4 +1,4 @@
-# Copyright (C) 2024 Kreativität Works <mail@kreativitat.com>
+# Copyright (C) 2024-2026 Kreativität Works <mail@kreativitat.com>
 #
 # This program is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
@@ -7,48 +7,105 @@
 #
 # This program is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
-# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
 # GNU General Public License for more details.
 #
 # You should have received a copy of the GNU General Public License
-# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+# along with this program. If not, see <https://www.gnu.org/licenses/>.
 
-#
-# Generic
-#
-
-# Module label 'ModuleKreaToolsName'
 ModuleKreaToolsName = KreaTools
-# Module description 'ModuleKreaToolsDesc'
-ModuleKreaToolsDesc = KreaTools description
+ModuleKreaToolsDesc = KreaTools adds a controlled Excel list exporter and product-card UI helpers for Dolibarr.
+KreaToolsDescription = KreaTools adds a controlled Excel list exporter and product-card UI helpers for Dolibarr.
+KreaTools = KreaTools
 
-#
-# Admin page
-#
 KreaToolsSetup = KreaTools setup
-Settings = Settings
-KreaToolsSetupPage = KreaTools setup page
-KREATOOLS_MYPARAM1 = My param 1
-KREATOOLS_MYPARAM1Tooltip = My param 1 tooltip
-KREATOOLS_MYPARAM2=My param 2
-KREATOOLS_MYPARAM2Tooltip=My param 2 tooltip
+KreaToolsSetupPage = Configure KreaTools shared utilities for the current entity.
+KREATOOLS_EXCEL_EXPORT_ENABLED = Excel export tool
+KREATOOLS_EXCEL_EXPORT_ENABLEDHelp = Enables or disables the top-right Excel export icon injected by KreaTools on Dolibarr pages.
+KreaToolsBadToken = Invalid security token.
 
+ExcelExport = Export list to Excel. Compatible lists export all filtered rows across every page.
+NoListToExport = No list table is available to export on this page.
+ExcelExportFullListNotFound = The full list table could not be found in the export response.
+ExcelExportFullListFailed = The full list export could not be loaded.
+ExcelExportEngineMissing = The Excel export engine was not loaded. Refresh the page and clear the browser cache if the problem persists.
 
-#
-# About page
-#
-About = About
 KreaToolsAbout = About KreaTools
-KreaToolsAboutPage = KreaTools about page
+KreaToolsAboutPage = KreaTools provides the configurable Excel list exporter and product-card presentation helpers used by this installation.
+KreaToolsAboutModuleTitle = KreaTools for Dolibarr ERP/CRM
+KreaToolsAboutIntro = KreaTools currently ships two active utilities: a configurable Excel export button for Dolibarr list tables and a product-card separator for KreaTools product extrafields.
+KreaToolsAboutPitch = The exporter now uses the KreaTools browser download engine instead of the old data-URI helper. It can export the current visible table or fetch a compatible full-result list before generating the Excel file.
+KreaToolsAboutForText = The module is intended for internal Dolibarr users who need operational list exports while administrators keep control through entity-scoped setup constants.
+KreaToolsAboutCoreCapabilitiesTitle = Current capabilities
+KreaToolsAboutCapabilityExportEngineTitle = Excel export engine
+KreaToolsAboutCapabilityExportSwitch = The top-right Excel export button can be enabled or disabled per entity with KREATOOLS_EXCEL_EXPORT_ENABLED.
+KreaToolsAboutCapabilityExportBlob = The client download uses a Blob-based Excel HTML workbook, avoiding large data URLs for bigger exports.
+KreaToolsAboutCapabilityExportCleanup = Before export, list tables are cloned and cleaned: filter rows, hidden inputs, buttons, images, scripts and action controls are removed.
+KreaToolsAboutCapabilityExportFallback = Lists without a full-export URL still export the currently visible page, preserving backward compatibility.
+KreaToolsAboutCapabilityFullListTitle = Full-list export contract
+KreaToolsAboutCapabilityFullListContract = A list table can provide data-kreatools-export-url and data-kreatools-export-source so KreaTools fetches all filtered rows before export.
+KreaToolsAboutCapabilityFullListPunchClock = The DoliZSynch punch-clock all-list page uses this contract with kreatools_export_all=1 to export every filtered row across pagination.
+KreaToolsAboutCapabilityFullListFiltering = Full-list exports preserve the active filters and sort order supplied by the compatible list page.
+KreaToolsAboutCapabilityProductTitle = Product-card UI helper
+KreaToolsAboutCapabilityProductSeparator = On the native product card, KreaTools inserts a transparent section header before extrafields whose technical name starts with kreatools_.
+KreaToolsAboutCapabilityProductNative = The separator uses the productcard hook context and only changes page presentation.
+KreaToolsAboutCapabilityProductScope = No product, stock, price, accounting or lifecycle data is changed by the product-card helper.
+KreaToolsAboutCapabilitySafeguardsTitle = Production safeguards
+KreaToolsAboutCapabilitySafeguardsNative = Uses Dolibarr hooks, translation files, setup pages, token-protected actions and module descriptors.
+KreaToolsAboutCapabilitySafeguardsEntity = Stores the export switch on the active entity, respecting multicompany configuration scope.
+KreaToolsAboutCapabilitySafeguardsNoBusinessWrites = The exporter performs no database writes and does not trigger invoice, payment, accounting, stock or salary lifecycle logic.
+KreaToolsAboutAdminSurfacesTitle = Admin surfaces
+KreaToolsAboutAdminSetup = Setup: enable or disable the generic Excel export tool for the current entity.
+KreaToolsAboutAdminAbout = About: module capabilities, requirements, configuration, license and support information.
+KreaToolsAboutRequirementsTitle = Requirements
+KreaToolsAboutRequirementDolibarr = Dolibarr version compatible with the minimum version declared by the module descriptor.
+KreaToolsAboutRequirementJavascript = JavaScript enabled in the browser to run the client-side export action.
+KreaToolsAboutRequirementListMarkup = Dolibarr list pages must render a table with class liste; full export requires data-kreatools-export-url and a server-side all-results mode.
+KreaToolsAboutGoLiveTitle = Installation and go-live
+KreaToolsAboutGoLiveCopy = Copy the module to custom/kreatools.
+KreaToolsAboutGoLiveEnable = Enable KreaTools in Configuration -> Modules/Applications.
+KreaToolsAboutGoLiveConfigureExport = Confirm whether the Excel export tool should be enabled for the current entity.
+KreaToolsAboutGoLiveMarkFullLists = Add data-kreatools-export-url and a server-side all-results mode on custom list pages that must export all filtered rows across pagination.
+KreaToolsAboutGoLiveValidate = Validate exports on representative filtered lists before relying on them operationally.
+KreaToolsAboutConfigurationTitle = Configuration
+KreaToolsAboutConstantHeader = Constant
+KreaToolsAboutDescriptionHeader = Description
+KreaToolsAboutConfigExcelEnabled = Enables the top-right Excel export icon for the current entity. The default is enabled for backward compatibility.
+KreaToolsAboutPermissionsTitle = Permissions model
+KreaToolsAboutPermissionAdmin = Only Dolibarr administrators can change KreaTools setup.
+KreaToolsAboutPermissionInternalUsers = The export icon is rendered for internal users on pages where KreaTools hooks are active and the setup switch is enabled.
+KreaToolsAboutModuleInfo = Module information
+KreaToolsAboutVersion = Version
+KreaToolsAboutPublisher = Publisher
+KreaToolsAboutLicense = License
+KreaToolsAboutLicenseValue = GPL-3.0-or-later for Dolibarr-compatible open-source distribution.
+KreaToolsAboutCommercialSupportValue = Commercial implementation, validation, integration and maintenance support may be provided without restricting GPL rights.
+KreaToolsAboutSupportLinksTitle = Support and links
+KreaToolsAboutWebsite = Website
+KreaToolsAboutSupport = Support
+KreaToolsAboutDisclaimerTitle = Disclaimer
+KreaToolsAboutDisclaimerText = KreaTools helps export and present Dolibarr data, but each company remains responsible for validating exported reports before using them for payroll, accounting or operational decisions.
 
-#
-# Sample page
-#
-KreaToolsArea = Home KreaTools
-MyPageName = My page name
+KreaToolsAboutCoreCapabilitiesTitleHelp = Summarizes the production capabilities provided by KreaTools across list exports and hook-based UI helpers.
+KreaToolsAboutAdminSurfacesTitleHelp = Lists the administrative pages where KreaTools is configured and documented.
+KreaToolsAboutRequirementsTitleHelp = Lists the operational prerequisites normally required before production use.
+KreaToolsAboutGoLiveTitleHelp = High-level deployment checklist before using KreaTools in production pages.
+KreaToolsAboutConfigurationTitleHelp = Highlights the main technical constants that control module behavior.
+KreaToolsAboutPermissionsTitleHelp = Explains the KreaTools administrative and user-facing access model.
+KreaToolsAboutLicenseHelp = License and commercial support information for this Dolibarr-compatible module.
+KreaToolsAboutSupportLinksTitleHelp = Publisher website and support contact for implementation, validation and maintenance requests.
+KreaToolsAboutDisclaimerTitleHelp = Operational validation reminder for companies using exported list data.
+KreaToolsAboutModuleInfoHelp = Internal module identity reported by the Dolibarr descriptor.
+KreaToolsAboutVersionHelp = Installed KreaTools module version from the module descriptor.
+KreaToolsAboutPublisherHelp = Maintainer and publisher declared by the module descriptor.
+KreaToolsAboutSupportHelp = Support contact for KreaTools maintenance and implementation.
+KreaToolsAboutWebsiteHelp = Publisher website declared by the module descriptor.
 
-#
-# Sample widget
-#
-MyWidget = My widget
-MyWidgetDescription = My widget description
+KreaToolsArea = KreaTools home
+KreaToolsMassAction = KreaTools mass action
+KreaToolsTab = KreaTools
+CustomReports = Custom reports
+DraftMyObjects = Draft objects
+BoxTitleLatestModifiedMyObjects = Latest modified objects
+MyWidget = Widget
+MyWidgetDescription = Widget description

@@ -1,6 +1,6 @@
 <?php
 /* Copyright (C) 2004-2017 Laurent Destailleur  <eldy@users.sourceforge.net>
- * Copyright (C) 2024 Kreativität Works <mail@kreativitat.com>
+ * Copyright (C) 2024-2026 Kreativität Works <mail@kreativitat.com>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -58,6 +58,7 @@ global $langs, $user;
 
 // Libraries
 require_once DOL_DOCUMENT_ROOT . "/core/lib/admin.lib.php";
+require_once DOL_DOCUMENT_ROOT . "/core/class/html.form.class.php";
 require_once '../lib/kreatools.lib.php';
 
 if (isModEnabled('categorie')) {
@@ -78,6 +79,7 @@ if (!$user->admin) {
 
 // Parameters
 $action = GETPOST('action', 'aZ09');
+$token = GETPOST('token', 'alpha');
 $backtopage = GETPOST('backtopage', 'alpha');
 $modulepart = GETPOST('modulepart', 'aZ09');	// Used by actions_setmoduleoptions.inc.php
 
@@ -214,6 +216,18 @@ if ($action == 'updateMask') {
 		$constforval = 'KREATOOLS_' . strtoupper($tmpobjectkey) . '_ADDON_PDF';
 		dolibarr_del_const($db, $constforval, $conf->entity);
 	}
+} elseif ($action == 'set_excel_export') {
+	if (empty($_SESSION['newtoken']) || $token !== $_SESSION['newtoken']) {
+		accessforbidden($langs->trans('KreaToolsBadToken'));
+	}
+
+	$enabled = GETPOSTINT('enabled') ? 1 : 0;
+	$result = dolibarr_set_const($db, 'KREATOOLS_EXCEL_EXPORT_ENABLED', $enabled, 'chaine', 0, '', $conf->entity);
+	if ($result <= 0) {
+		setEventMessages($db->lasterror(), null, 'errors');
+	} else {
+		setEventMessages($langs->trans("SetupSaved"), null, 'mesgs');
+	}
 }
 
 
@@ -241,6 +255,19 @@ print dol_get_fiche_head($head, 'settings', $langs->trans($page_name), -1, "krea
 // Setup page goes here
 echo '<span class="opacitymedium">' . $langs->trans("KreaToolsSetupPage") . '</span><br><br>';
 
+$excelExportEnabled = getDolGlobalInt('KREATOOLS_EXCEL_EXPORT_ENABLED', 1);
+$setupnotempty++;
+
+print '<table class="noborder centpercent">';
+print '<tr class="liste_titre"><td>' . $langs->trans('Parameter') . '</td><td>' . $langs->trans('Value') . '</td></tr>';
+print '<tr class="oddeven"><td>' . kreatoolsAdminHelpLabel($form, $langs, 'KREATOOLS_EXCEL_EXPORT_ENABLED') . '</td><td>';
+if ($excelExportEnabled) {
+	print '<a class="reposition" href="' . $_SERVER['PHP_SELF'] . '?action=set_excel_export&enabled=0&token=' . newToken() . '">' . img_picto($langs->trans('Enabled'), 'switch_on') . '</a>';
+} else {
+	print '<a class="reposition" href="' . $_SERVER['PHP_SELF'] . '?action=set_excel_export&enabled=1&token=' . newToken() . '">' . img_picto($langs->trans('Disabled'), 'switch_off') . '</a>';
+}
+print '</td></tr>';
+print '</table><br>';
 
 if ($action == 'edit') {
 	print $formSetup->generateOutput(true);
@@ -250,8 +277,6 @@ if ($action == 'edit') {
 	print '<div class="tabsAction">';
 	print '<a class="butAction" href="' . $_SERVER["PHP_SELF"] . '?action=edit&token=' . newToken() . '">' . $langs->trans("Modify") . '</a>';
 	print '</div>';
-} else {
-	print '<br>' . $langs->trans("NothingToSetup");
 }
 
 

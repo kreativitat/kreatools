@@ -1,6 +1,5 @@
 <?php
-/* Copyright (C) 2024 Kreativität Works <mail@kreativitat.com>
- * Copyright (C) 2024-2026  Kreativitat  <mail@kreativitat.com>
+/* Copyright (C) 2024-2026 Kreativität Works <mail@kreativitat.com>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -25,6 +24,7 @@
  */
 
 require_once DOL_DOCUMENT_ROOT . '/core/class/commonhookactions.class.php';
+require_once DOL_DOCUMENT_ROOT . '/core/class/html.form.class.php';
 
 /**
  * Class ActionsKreaTools
@@ -486,6 +486,11 @@ class ActionsKreaTools extends CommonHookActions
 	{
 		global $langs, $conf, $db;
 
+		$excelExportEnabled = isset($conf->global->KREATOOLS_EXCEL_EXPORT_ENABLED) ? (int) $conf->global->KREATOOLS_EXCEL_EXPORT_ENABLED : 1;
+		if (!$excelExportEnabled) {
+			$this->resprints = '';
+			return 0;
+		}
 
 		$langs->load("kreatools@kreatools");
 
@@ -525,6 +530,55 @@ class ActionsKreaTools extends CommonHookActions
 						$(td).html(str.replace(regex, "\n"));
 
 					}
+					function prepareExcelTable(table)
+					{
+						var tableclone = $(table).clone();
+
+						$("script, dl, img, input[type=hidden], input[type=image], input[type=button], input[type=submit], button", tableclone).remove();
+						$("tr.liste_titre_filter", tableclone).remove();
+						$("tr.liste_titre", tableclone).each(function() {if ($(this).find("td.filtre, select, input:not(:checkbox)").length > 0) $(this).remove();});
+
+						cleantable(tableclone);
+
+						return tableclone.get(0);
+					}
+					function downloadExcelTable(table, title)
+					{
+						if (!window.KreaToolsExcelExport || typeof window.KreaToolsExcelExport.downloadTable !== "function") {
+							alert("' . $langs->trans("ExcelExportEngineMissing") . '");
+							return;
+						}
+
+						window.KreaToolsExcelExport.downloadTable(table, { "title": title || document.title });
+					}
+					function loadExcelExportTable(table)
+					{
+						var exportUrl = $(table).attr("data-kreatools-export-url");
+						var exportSource = $(table).attr("data-kreatools-export-source");
+
+						if (!exportUrl) {
+							return $.Deferred().resolve(table).promise();
+						}
+
+						return $.ajax({
+							url: exportUrl,
+							type: "GET",
+							dataType: "html"
+						}).then(function(html) {
+							var doc = new DOMParser().parseFromString(html, "text/html");
+							var tables = $("table.liste", doc).not(".formdoc");
+							if (exportSource) {
+								tables = tables.filter(function() {
+									return $(this).attr("data-kreatools-export-source") === exportSource;
+								});
+							}
+							if (!tables.length) {
+								return $.Deferred().reject("' . $langs->trans("ExcelExportFullListNotFound") . '").promise();
+							}
+
+							return tables.get(0);
+						});
+					}
 					function excel(link) {
 
 						var list_tables = $("table.liste").not(".formdoc");
@@ -532,20 +586,25 @@ class ActionsKreaTools extends CommonHookActions
 						if ($(list_tables).length == 0) { alert("' . $langs->trans("NoListToExport") . '"); return false; }
 
 						$(list_tables).each(function() {
-							var table = $(this).clone();
-
-							// ménage
-							$("script, dl, img, input[type=hidden], input[type=image], input[type=button], input[type=submit], button", table).remove();
-							$("tr.liste_titre_filter", table).remove();
-							$("tr.liste_titre", table).each(function() {if ($(this).find("td.filtre, select, input:not(:checkbox)").length > 0) $(this).remove();});
-
-							cleantable(table);
-
-							table.tblToExcel({ "anchor": link, "title": document.title});
+							var sourceTable = this;
+							loadExcelExportTable(sourceTable).done(function(exportTable) {
+								try {
+									var table = prepareExcelTable(exportTable);
+									var title = $(sourceTable).attr("data-kreatools-export-title") || document.title;
+									downloadExcelTable(table, title);
+								} catch (error) {
+									alert(error && error.message ? error.message : "' . $langs->trans("ExcelExportFullListFailed") . '");
+								}
+							}).fail(function(jqXHR, textStatus, errorThrown) {
+								var message = (typeof jqXHR === "string") ? jqXHR : (errorThrown || textStatus);
+								alert(message || "' . $langs->trans("ExcelExportFullListFailed") . '");
+							});
 						});
+
+						return false;
 					}
 				</script>';
-		$text = '<a href="#" onclick="excel(this);">';
+		$text = '<a href="#" onclick="return excel(this);">';
 		$text .= '<span id="excel" class="fa fa-file-excel atoplogin valignmiddle"></span>';
 		$text .= '</a>';
 

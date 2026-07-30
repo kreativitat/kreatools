@@ -2,8 +2,7 @@
 /* Copyright (C) 2004-2018  Laurent Destailleur     <eldy@users.sourceforge.net>
  * Copyright (C) 2018-2019  Nicolas ZABOURI         <info@inovea-conseil.com>
  * Copyright (C) 2019-2020  Frédéric France         <frederic.france@netlogic.fr>
- * Copyright (C) 2024 Kreativität Works <mail@kreativitat.com>
- * Copyright (C) 2024-2026  Kreativitat             <mail@kreativitat.com>
+ * Copyright (C) 2024-2026 Kreativität Works <mail@kreativitat.com>
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -82,7 +81,7 @@ class modKreaTools extends DolibarrModules
 		$this->editor_url = 'http://kreativitat.com';
 
 		// Possible values for version are: 'development', 'experimental', 'dolibarr', 'dolibarr_deprecated', 'experimental_deprecated' or a version string like 'x.y.z'
-			$this->version = '1.3.1';
+		$this->version = '1.5.1';
 		// Url to the file with your last numberversion of this module
 		//$this->url_last_version = 'http://www.example.com/versionmodule.txt';
 
@@ -136,7 +135,7 @@ class modKreaTools extends DolibarrModules
 		// Example: this->dirs = array("/kreatools/temp","/kreatools/subdir");
 		$this->dirs = array("/kreatools/temp");
 
-		// Config pages. Put here list of php page, stored into kreatools/admin directory, to use to setup module.
+		// Configuration pages stored in kreatools/admin.
 		$this->config_page_url = array("setup.php@kreatools");
 
 		// Dependencies

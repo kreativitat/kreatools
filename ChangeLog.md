@@ -1,5 +1,35 @@
 # CHANGELOG KREATOOLS FOR [DOLIBARR ERP CRM](https://www.dolibarr.org)
 
+## [1.5.1] - 2026-07-03
+
+### Fixed
+- Fixed the Excel export click path so prepared list tables are passed to the exporter as DOM table elements instead of jQuery wrappers.
+- Added a defensive compatibility unwrap in the Excel export engine for callers that still pass jQuery table objects.
+- Explicitly loaded Dolibarr's Form class before rendering the top-right export button.
+
+## [1.5.0] - 2026-07-03
+
+### Changed
+- Replaced the old data-URI table export helper with a KreaTools-owned Blob-based Excel HTML workbook exporter.
+- Updated the About page copy to describe the current active module capabilities: Excel list export, full-list export contract, punch-clock full export integration, setup switch and product-card extrafield separator.
+
+## [1.4.0] - 2026-07-03
+
+### Added
+- Added a setup switch to enable or disable the generic top-right Excel export tool per entity.
+- Added full-list export support for compatible Dolibarr list pages that provide a `data-kreatools-export-url` attribute.
+- Rebuilt the About page using the KreaTax-style module profile layout with logo, capabilities, configuration, permissions, license, support and disclaimer sections.
+
+### Changed
+- Updated the Excel export tooltip to explain full-list support with a current-page fallback.
+- Completed the Portugal Portuguese translation file for KreaTools user-facing labels.
+
+## [1.3.2] - 2026-07-03
+
+### Changed
+- Clarified the Excel export tooltip to state that the generic client-side export includes only visible list rows from the current paginated page.
+- Added the missing no-list export alert translation for the generic Excel export tool.
+
 ## [1.3.1] - 2026-03-16
 
 ### Changed

@@ -1,5 +1,5 @@
 <?php
-/* Copyright (C) 2024 Kreativität Works <mail@kreativitat.com>
+/* Copyright (C) 2024-2026 Kreativität Works <mail@kreativitat.com>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -73,4 +73,36 @@ function kreatoolsAdminPrepareHead()
 	complete_head_from_modules($conf, $langs, null, $head, $h, 'kreatools@kreatools', 'remove');
 
 	return $head;
+}
+
+/**
+ * Return an admin label with a Dolibarr-native clickable help pictogram.
+ *
+ * @param Form      $form        Form helper
+ * @param Translate $langs       Language handler
+ * @param string    $labelKey    Translation key for the visible label
+ * @param string    $helpKey     Translation key for the help text
+ * @param string    $triggerKey  Stable tooltip trigger key
+ * @return string
+ */
+function kreatoolsAdminHelpLabel($form, $langs, $labelKey, $helpKey = '', $triggerKey = '')
+{
+	$helpKey = $helpKey ?: $labelKey . 'Help';
+	$triggerKey = $triggerKey ?: $labelKey;
+	$helpText = $langs->trans($helpKey);
+
+	if ($helpText === $helpKey) {
+		return $langs->trans($labelKey);
+	}
+
+	return $form->textwithpicto(
+		$langs->trans($labelKey),
+		dol_escape_htmltag($helpText, 1),
+		1,
+		'info',
+		'valignmiddle',
+		1,
+		3,
+		'tooltip' . $triggerKey
+	);
 }

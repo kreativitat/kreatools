@@ -30,9 +30,9 @@ class KreatoolsApi extends DolibarrApi
 
     /**
      * Preview or create a paid Monthly Settlement receipt in the selected entity.
-     * Defaults to preview. Payment date is the first day of the supplied period.
+     * Defaults to preview. Payment date is the first day of the month following the supplied period.
      *
-     * @param array $request_data employee_id, period (YYYY-MM), amount (decimal string), preview (boolean)
+     * @param array $request_data employee_id, period (YYYY-MM), amount (decimal string), preview (boolean), correct_payment_date (boolean)
      * @return array
      * @url POST monthlysettlements
      */

@@ -37,7 +37,7 @@ class KreaToolsMonthlySettlement
         if (!isModEnabled('salaries') || !isModEnabled('bank')) {
             throw new RuntimeException('Salary and bank modules must be enabled', 409);
         }
-        if (!is_array($data) || array_diff(array_keys($data), array('employee_id', 'period', 'amount', 'preview'))) {
+        if (!is_array($data) || array_diff(array_keys($data), array('employee_id', 'period', 'amount', 'preview', 'correct_payment_date'))) {
             throw new InvalidArgumentException('Unexpected settlement fields', 400);
         }
         $employee = isset($data['employee_id']) ? $data['employee_id'] : null;
@@ -46,10 +46,12 @@ class KreaToolsMonthlySettlement
         if (!is_int($employee) || $employee < 1 || !is_string($period)
             || !preg_match('/^(20[0-9]{2})-(0[1-9]|1[0-2])$/D', $period, $matches)
             || !is_string($amount) || !preg_match('/^[0-9]{1,9}\.[0-9]{2}$/D', $amount) || (float) $amount <= 0
-            || (isset($data['preview']) && !is_bool($data['preview']))) {
+            || (isset($data['preview']) && !is_bool($data['preview']))
+            || (isset($data['correct_payment_date']) && !is_bool($data['correct_payment_date']))) {
             throw new InvalidArgumentException('Require positive integer employee_id, YYYY-MM period and positive amount string with two decimals', 400);
         }
         $preview = !isset($data['preview']) || $data['preview'];
+        $correctDate = !empty($data['correct_payment_date']);
         $entity = (int) $conf->entity;
         if ($entity < 1 || strtoupper((string) $conf->currency) !== 'EUR') {
             throw new RuntimeException('An active EUR entity is required', 409);
@@ -58,9 +60,10 @@ class KreaToolsMonthlySettlement
         $month = (int) $matches[2];
         $start = dol_mktime(0, 0, 0, $month, 1, $year, 'tzserver');
         $end = dol_get_first_hour(dol_get_last_day($year, $month, 'tzserver'), 'tzserver');
+        $paymentDate = dol_mktime(0, 0, 0, $month === 12 ? 1 : $month + 1, 1, $month === 12 ? $year + 1 : $year, 'tzserver');
         $key = 'MONTHLY_SETTLEMENT:'.$entity.':'.$employee.':'.$period;
         $base = array('entity' => $entity, 'employee_id' => $employee, 'period' => $period,
-            'amount' => $amount, 'label' => 'Monthly Settlement', 'payment_date' => $period.'-01',
+            'amount' => $amount, 'label' => 'Monthly Settlement', 'payment_date' => dol_print_date($paymentDate, '%Y-%m-%d', 'tzserver'),
             'payment_code' => 'LIQ', 'account_ref' => 'CX_A', 'key' => $key);
         if (!empty($this->db->transaction_opened)) {
             throw new RuntimeException('Settlement requires its own outer transaction', 409);
@@ -97,8 +100,55 @@ class KreaToolsMonthlySettlement
                     || $existing[0]->note !== $key || !$this->sameAmount($existing[0]->amount, $amount)) {
                     throw new RuntimeException('Existing employee receipt conflicts with this settlement; reconcile before retrying', 409);
                 }
-                $result = $this->verify((int) $existing[0]->rowid, $base, $start, $end, $mode);
-                $result['status'] = 'existing';
+                $salaryId = (int) $existing[0]->rowid;
+                if ($correctDate) {
+                    $dates = $this->rows('SELECT datep FROM '.MAIN_DB_PREFIX.'payment_salary WHERE fk_salary='.$salaryId
+                        .' AND entity='.$entity.($preview ? '' : ' FOR UPDATE'));
+                    if (count($dates) !== 1) {
+                        throw new RuntimeException('Exactly one salary payment is required for date correction', 409);
+                    }
+                    $oldDate = substr($dates[0]->datep, 0, 10);
+                    if ($oldDate !== $period.'-01' && $oldDate !== $base['payment_date']) {
+                        throw new RuntimeException('Existing payment date is outside this correction contract', 409);
+                    }
+                    $before = $base;
+                    $before['payment_date'] = $oldDate;
+                    $result = $this->verify($salaryId, $before, $start, $end, $mode);
+                    $result['status'] = 'existing';
+                    if ($oldDate !== $base['payment_date']) {
+                        $bankId = (int) $result['bank_line_id'];
+                        $bank = $this->rows('SELECT rowid, rappro FROM '.MAIN_DB_PREFIX.'bank WHERE rowid='.$bankId
+                            .' AND fk_account='.$account.($preview ? '' : ' FOR UPDATE'));
+                        if (count($bank) !== 1 || (int) $bank[0]->rappro !== 0) {
+                            throw new RuntimeException('Reconciled cash entries cannot be redated', 409);
+                        }
+                        $posted = $this->rows('SELECT rowid FROM '.MAIN_DB_PREFIX.'accounting_bookkeeping WHERE entity='.$entity
+                            ." AND doc_type='bank' AND fk_doc=".$bankId);
+                        if ($posted) {
+                            throw new RuntimeException('Posted accounting entries must be reconciled before date correction', 409);
+                        }
+                        // Native updatePaymentDate follows bank_url; reject unexpected extra target links.
+                        $targets = $this->rows('SELECT fk_bank FROM '.MAIN_DB_PREFIX."bank_url WHERE type='payment_salary' AND url_id=".(int) $result['payment_id']);
+                        if (count($targets) !== 1 || (int) $targets[0]->fk_bank !== $bankId) {
+                            throw new RuntimeException('Ambiguous bank links prevent date correction', 409);
+                        }
+                        if (!$preview) {
+                            $payment = new PaymentSalary($this->db);
+                            if ($payment->fetch((int) $result['payment_id']) <= 0 || $payment->updatePaymentDate($paymentDate) !== 0) {
+                                throw new RuntimeException('Native payment date correction failed', 500);
+                            }
+                            $result = $this->verify($salaryId, $base, $start, $end, $mode);
+                        }
+                        $result['previous_payment_date'] = $oldDate;
+                        $result['payment_date'] = $base['payment_date'];
+                        $result['status'] = $preview ? 'ready_to_correct' : 'corrected';
+                    }
+                } else {
+                    $result = $this->verify($salaryId, $base, $start, $end, $mode);
+                    $result['status'] = 'existing';
+                }
+            } elseif ($correctDate) {
+                throw new RuntimeException('Date correction requires an existing settlement', 409);
             } elseif ($preview) {
                 $result = $base + array('status' => 'ready');
             } else {
@@ -116,8 +166,8 @@ class KreaToolsMonthlySettlement
                 }
                 $payment = new PaymentSalary($this->db);
                 $payment->fk_salary = $salary->id;
-                $payment->datep = $start;
-                $payment->datev = $start;
+                $payment->datep = $paymentDate;
+                $payment->datev = $paymentDate;
                 $payment->fk_typepayment = $mode;
                 $payment->amounts = array($salary->id => $amount);
                 $payment->note = $key;
@@ -195,7 +245,7 @@ class KreaToolsMonthlySettlement
             || !$this->sameAmount($r->amount, $base['amount']) || !$this->sameAmount($r->payment_amount, $base['amount'])
             || !$this->sameAmount($r->bank_amount, -(float) $base['amount']) || (int) $r->fk_typepayment !== $mode
             || $r->type !== 'LIQ' || $r->bank_label !== 'Monthly Settlement'
-            || substr($r->datesp, 0, 10) !== $base['payment_date']
+            || substr($r->datesp, 0, 10) !== substr($this->db->idate($start), 0, 10)
             || substr($r->dateep, 0, 10) !== substr($this->db->idate($end), 0, 10)
             || substr($r->datep, 0, 10) !== $base['payment_date']
             || substr($r->dateo, 0, 10) !== $base['payment_date'] || substr($r->datev, 0, 10) !== $base['payment_date']) {

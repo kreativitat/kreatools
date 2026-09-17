@@ -1,0 +1,52 @@
+<?php
+/* Copyright (C) 2026 Kreativität Works <mail@kreativitat.com>
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License,
+ * or (at your option) any later version.
+ */
+
+use Luracast\Restler\RestException;
+
+require_once DOL_DOCUMENT_ROOT.'/salaries/class/salary.class.php';
+require_once DOL_DOCUMENT_ROOT.'/salaries/class/paymentsalary.class.php';
+require_once __DIR__.'/kreatoolsmonthlysettlement.class.php';
+
+/**
+ * KreaTools transactional business operations.
+ * @access protected
+ * @class DolibarrApiAccess {@requires user}
+ */
+class KreatoolsApi extends DolibarrApi
+{
+    /** Constructor */
+    public function __construct()
+    {
+        global $db;
+        $this->db = $db;
+    }
+
+    /**
+     * Preview or create a paid Monthly Settlement receipt in the selected entity.
+     * Defaults to preview. Payment date is the first day of the supplied period.
+     *
+     * @param array $request_data employee_id, period (YYYY-MM), amount (decimal string), preview (boolean)
+     * @return array
+     * @url POST monthlysettlements
+     */
+    public function monthlySettlement($request_data = null)
+    {
+        try {
+            $service = new KreaToolsMonthlySettlement($this->db);
+            return $service->execute(DolibarrApiAccess::$user, $request_data);
+        } catch (Throwable $error) {
+            $code = (int) $error->getCode();
+            if (!in_array($code, array(400, 403, 409, 500), true)) {
+                dol_syslog(__METHOD__.' unexpected settlement failure', LOG_ERR);
+                throw new RestException(500, 'Settlement failed; verify state before retrying');
+            }
+            throw new RestException($code, $error->getMessage());
+        }
+    }
+}

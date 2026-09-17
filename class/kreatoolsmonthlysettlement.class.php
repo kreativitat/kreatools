@@ -179,7 +179,7 @@ class KreaToolsMonthlySettlement
         $entity = (int) $base['entity'];
         $rows = $this->rows('SELECT s.paye, s.amount, s.datesp, s.dateep, s.fk_user, s.label, s.note,'
             .' p.rowid as payment_id, p.amount as payment_amount, p.datep, p.fk_typepayment,'
-            .' b.rowid as bank_id, b.amount as bank_amount, b.fk_account, b.dateo, b.datev, b.type, b.label as bank_label'
+            .' b.rowid as bank_id, b.amount as bank_amount, b.fk_account, b.dateo, b.datev, b.fk_type as type, b.label as bank_label'
             .' FROM '.MAIN_DB_PREFIX.'salary s LEFT JOIN '.MAIN_DB_PREFIX.'payment_salary p ON p.fk_salary=s.rowid AND p.entity=s.entity'
             .' LEFT JOIN '.MAIN_DB_PREFIX.'bank b ON b.rowid=p.fk_bank'
             .' LEFT JOIN '.MAIN_DB_PREFIX.'bank_account a ON a.rowid=b.fk_account AND a.entity=s.entity'

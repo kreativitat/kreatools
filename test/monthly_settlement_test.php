@@ -52,6 +52,7 @@ class SettlementTestDb
                     'amount' => $this->scenario === 'conflict' ? '11.00' : '10.00'));
             }
         } elseif (strpos($sql, 'SELECT s.paye') === 0) {
+            if (strpos($sql, 'b.fk_type as type') === false) { throw new Exception('Native bank payment code must use fk_type'); }
             $rows = array(array('paye' => 1, 'amount' => '10.00', 'datesp' => '2026-08-01 00:00:00', 'dateep' => '2026-08-31 00:00:00',
                 'fk_user' => 427, 'label' => 'Monthly Settlement', 'note' => 'MONTHLY_SETTLEMENT:5:427:2026-08',
                 'payment_id' => 100, 'payment_amount' => '10.00', 'datep' => '2026-08-01 00:00:00', 'fk_typepayment' => 4,

@@ -11,7 +11,13 @@ date_default_timezone_set('Europe/Lisbon');
 function isModEnabled($name) { return true; }
 function getEntity($name) { return '1'; }
 function dol_syslog($message, $level) {}
-function dol_mktime($h, $m, $s, $month, $day, $year) { return mktime($h, $m, $s, $month, $day, $year); }
+function dol_mktime($h, $m, $s, $month, $day, $year, $tz = 'tzserver')
+{
+    if (!$month || !$day || $month > 12 || $day > 31) { return ''; }
+    return mktime($h, $m, $s, $month, $day, $year);
+}
+function dol_get_last_day($year, $month, $tz) { return mktime(23, 59, 59, $month + 1, 0, $year); }
+function dol_get_first_hour($date, $tz) { return strtotime(date('Y-m-d', $date)); }
 
 class SettlementTestActor
 {
@@ -72,7 +78,11 @@ class Salary
     public $id = 99;
     private $db;
     public function __construct($db) { $this->db = $db; }
-    public function create($actor) { $this->db->writes++; return $this->id; }
+    public function create($actor)
+    {
+        check($this->datesp > 0 && $this->dateep > 0 && date('Y-m-d', $this->dateep) === '2026-08-31', 'Invalid native salary period');
+        $this->db->writes++; return $this->id;
+    }
 }
 #[AllowDynamicProperties]
 class PaymentSalary

@@ -56,8 +56,8 @@ class KreaToolsMonthlySettlement
         }
         $year = (int) $matches[1];
         $month = (int) $matches[2];
-        $start = dol_mktime(0, 0, 0, $month, 1, $year);
-        $end = dol_mktime(0, 0, 0, $month + 1, 0, $year);
+        $start = dol_mktime(0, 0, 0, $month, 1, $year, 'tzserver');
+        $end = dol_get_first_hour(dol_get_last_day($year, $month, 'tzserver'), 'tzserver');
         $key = 'MONTHLY_SETTLEMENT:'.$entity.':'.$employee.':'.$period;
         $base = array('entity' => $entity, 'employee_id' => $employee, 'period' => $period,
             'amount' => $amount, 'label' => 'Monthly Settlement', 'payment_date' => $period.'-01',

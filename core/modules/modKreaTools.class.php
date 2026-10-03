@@ -81,7 +81,7 @@ class modKreaTools extends DolibarrModules
 		$this->editor_url = 'http://kreativitat.com';
 
 		// Possible values for version are: 'development', 'experimental', 'dolibarr', 'dolibarr_deprecated', 'experimental_deprecated' or a version string like 'x.y.z'
-		$this->version = '1.7.0';
+		$this->version = '1.8.0';
 		// Url to the file with your last numberversion of this module
 		//$this->url_last_version = 'http://www.example.com/versionmodule.txt';
 
@@ -299,6 +299,12 @@ class modKreaTools extends DolibarrModules
 		$this->rights[$r][5] = 'delete'; // In php code, permission will be checked by test if ($user->hasRight('kreatools', 'myobject', 'delete'))
 		$r++;
 		*/
+		$this->rights[$r][0] = 15655520;
+		$this->rights[$r][1] = 'Use the shared KreaTools intelligence service';
+		$this->rights[$r][3] = 0;
+		$this->rights[$r][4] = 'intelligence';
+		$this->rights[$r][5] = 'use';
+		$r++;
 		/* END MODULEBUILDER PERMISSIONS */
 
 		// Main menu entries to add

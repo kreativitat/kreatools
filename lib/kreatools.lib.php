@@ -44,6 +44,11 @@ function kreatoolsAdminPrepareHead()
 	$head[$h][2] = 'settings';
 	$h++;
 
+	$head[$h][0] = dol_buildpath('/kreatools/admin/intelligence.php', 1);
+	$head[$h][1] = $langs->trans('KreaToolsIntelligence');
+	$head[$h][2] = 'intelligence';
+	$h++;
+
 	/*
 	$head[$h][0] = dol_buildpath("/kreatools/admin/myobject_extrafields.php", 1);
 	$head[$h][1] = $langs->trans("ExtraFields");

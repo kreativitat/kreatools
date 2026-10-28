@@ -1,5 +1,13 @@
 # CHANGELOG KREATOOLS FOR [DOLIBARR ERP CRM](https://www.dolibarr.org)
 
+## [1.9.0] - 2026-10-28
+
+### Added
+- Preview-first, bounded product accounting API with native accounting permissions, active-chart validation, entity isolation, optimistic concurrency checks and transactional readback.
+
+### Fixed
+- Accounting-only changes avoid generic product PUT's multi-price processing and product/price synchronization side effects.
+
 ## [1.5.1] - 2026-07-03
 
 ### Fixed

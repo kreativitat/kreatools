@@ -13,6 +13,8 @@ require_once DOL_DOCUMENT_ROOT.'/core/lib/date.lib.php';
 require_once DOL_DOCUMENT_ROOT.'/salaries/class/salary.class.php';
 require_once DOL_DOCUMENT_ROOT.'/salaries/class/paymentsalary.class.php';
 require_once __DIR__.'/kreatoolsmonthlysettlement.class.php';
+require_once DOL_DOCUMENT_ROOT.'/accountancy/class/accountingaccount.class.php';
+require_once __DIR__.'/kreatoolsproductaccounting.class.php';
 
 /**
  * KreaTools transactional business operations.
@@ -26,6 +28,27 @@ class KreatoolsApi extends DolibarrApi
     {
         global $db;
         $this->db = $db;
+    }
+
+    /**
+     * Preview or atomically change product accounting assignments only.
+     *
+     * @param array $request_data updates (1-100 product_id/accounts/expected records), optional boolean preview
+     * @return array
+     * @url POST productaccounting
+     */
+    public function productAccounting($request_data = null)
+    {
+        try {
+            return (new KreaToolsProductAccounting($this->db))->execute(DolibarrApiAccess::$user, $request_data);
+        } catch (Throwable $error) {
+            $code = (int) $error->getCode();
+            if (!in_array($code, array(400, 403, 409, 500), true)) {
+                dol_syslog(__METHOD__.' unexpected product accounting failure', LOG_ERR);
+                throw new RestException(500, 'Product accounting failed; reconcile state before retrying');
+            }
+            throw new RestException($code, $error->getMessage());
+        }
     }
 
     /**

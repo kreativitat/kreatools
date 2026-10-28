@@ -1,0 +1,11 @@
+# KreaTools maintainer instructions
+
+- Target the installed Dolibarr/PHP contract; current transactional APIs are validated on Dolibarr 24 and PHP 8.1. Preserve the descriptor's broader compatibility declarations unless separately reviewed.
+- Use English, existing GPL-3.0-or-later headers, and Kreativität Works <mail@kreativitat.com> for new owned code.
+- Keep credentials, production configuration, database snapshots and business records out of this repository. Sanitized instructions and changelog belong in Git.
+- Run the PHP tests in `test/` separately. They cover transaction rollback, permissions, entity isolation and retry contracts without production business writes.
+- Deployments are explicit, backed up overlays. Preserve pre-existing module features and verify deployed checksums. No schema migration is required for the accounting API.
+- 2026-10-28: Product accounting changes must follow the narrow update behavior of native `accountancy/admin/productaccount.php`. Generic product PUT also processes multi-prices and can dispatch price synchronization. Do not use it for accounting-only repairs.
+- Global product accounting may be changed only from the product's owning entity. When `MAIN_PRODUCT_PERENTITY_SHARED` is enabled, product visibility follows native sharing and accounting is stored in the selected entity's `product_perentity` row. Accounts must be active in that entity's current chart.
+
+See `docs/product-accounting.md` for the API, concurrency and native trigger behavior.

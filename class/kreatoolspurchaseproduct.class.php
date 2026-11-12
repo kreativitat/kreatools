@@ -40,13 +40,7 @@ class KreaToolsPurchaseProduct
     public function execute($actor, $data)
     {
         global $conf;
-        if (!$actor || empty($actor->admin) || empty($actor->id) || !empty($actor->socid)
-            || !$actor->hasRight('produit', 'lire') || !$actor->hasRight('produit', 'creer')
-            || !$actor->hasRight('fournisseur', 'facture', 'creer')
-            || (!$actor->hasRight('fournisseur', 'commande', 'creer') && !$actor->hasRight('supplier_order', 'creer'))) {
-            throw new RuntimeException('Internal administrator with product and supplier invoice/order write permissions required', 403);
-        }
-        if (!isModEnabled('kreatools')) throw new RuntimeException('KreaTools must be enabled in the selected company', 409);
+        $this->authorize($actor);
         $updates = $this->validate($data);
         $preview = !array_key_exists('preview', $data) || $data['preview'];
         $confirmUnreferenced = !empty($data['confirm_unreferenced']);
@@ -187,6 +181,188 @@ class KreaToolsPurchaseProduct
             }
             throw $error;
         }
+    }
+
+    /**
+     * Move one owned supplier-price identity using the native selective setter.
+     * All raw price fields participate in concurrency checks except automatic
+     * tms. The original price-row ID and its linked price-history rows remain.
+     * Shared products may belong to another company; the price row itself must
+     * belong directly to the selected company. Only a global administrator in
+     * MultiCompany may read an otherwise hidden catalog for an existing legacy
+     * mapping, and both products must then have the same catalog owner.
+     *
+     * @param User $actor Authenticated internal administrator
+     * @param array $data Price/supplier/product identities, reason and preview/hash
+     * @return array
+     */
+    public function executeSupplierMapping($actor, $data)
+    {
+        global $conf;
+        $this->authorize($actor);
+        $this->validateMapping($data);
+        $preview = !array_key_exists('preview', $data) || $data['preview'];
+        $entity = (int) $conf->entity;
+        if ($entity < 1) throw new RuntimeException('Select the company owning the supplier price', 409);
+        if (!empty($this->db->transaction_opened)) {
+            throw new RuntimeException('Supplier mapping correction requires its own outer transaction', 409);
+        }
+        if (!$this->db->begin()) throw new RuntimeException('Could not start supplier mapping transaction', 500);
+        $open = true;
+        try {
+            $lock = $preview ? '' : ' FOR UPDATE';
+            $source = $data['source_product_id'];
+            $target = $data['target_product_id'];
+            $ids = array($source, $target);
+            sort($ids, SORT_NUMERIC);
+            $products = array();
+            $visibleProducts = $this->entities('product');
+            $hiddenCatalog = false;
+            foreach ($ids as $id) {
+                $rows = $this->rows('SELECT * FROM '.MAIN_DB_PREFIX.'product WHERE rowid='.$id.$lock);
+                if (count($rows) !== 1) throw new RuntimeException('Supplier mapping product is unavailable', 403);
+                if (!in_array((int) $rows[0]->entity, $visibleProducts, true)) $hiddenCatalog = true;
+                $products[$id] = $rows[0];
+            }
+            if ((int) $products[$source]->fk_product_type !== (int) $products[$target]->fk_product_type) {
+                throw new RuntimeException('Source and target product types differ', 409);
+            }
+            if ((int) $products[$source]->entity !== (int) $products[$target]->entity) {
+                throw new RuntimeException('Supplier mapping correction cannot move to a different catalog owner', 403);
+            }
+            $supplier = $this->rows('SELECT * FROM '.MAIN_DB_PREFIX.'societe WHERE rowid='.$data['supplier_id'].$lock);
+            if (count($supplier) !== 1 || !in_array((int) $supplier[0]->entity, $this->entities('societe'), true)) {
+                throw new RuntimeException('Supplier is not visible in the selected company', 403);
+            }
+            $rows = $this->rows('SELECT * FROM '.MAIN_DB_PREFIX.'product_fournisseur_price WHERE rowid='.$data['price_id'].$lock);
+            if (count($rows) !== 1 || (int) $rows[0]->entity !== $entity) {
+                throw new RuntimeException('Supplier price must belong directly to the selected company', 403);
+            }
+            $before = $rows[0];
+            if ((int) $before->fk_soc !== $data['supplier_id'] || $before->ref_fourn !== $data['supplier_ref']
+                || !in_array((int) $before->fk_product, array($source, $target), true)) {
+                throw new RuntimeException('Supplier price identity does not match the reviewed supplier, reference and products', 409);
+            }
+            $catalogOverride = false;
+            if ($hiddenCatalog) {
+                // This is a read-only catalog exception for repairing an already
+                // anchored mapping, never authority to change product ownership,
+                // sharing rules or the owning entity of the supplier-price row.
+                if (!isset($actor->entity) || !in_array($actor->entity, array(0, '0'), true) || !isModEnabled('multicompany')
+                    || (int) $products[$source]->entity < 1
+                    || (int) $products[$source]->entity !== (int) $products[$target]->entity) {
+                    throw new RuntimeException('Hidden catalog repair requires a global MultiCompany administrator and one catalog owner', 403);
+                }
+                $catalogOverride = true;
+            }
+            $beforeHash = $this->mappingHash($before);
+            $sourceRow = clone $before;
+            $sourceRow->fk_product = (string) $source;
+            $sourceHash = $this->mappingHash($sourceRow);
+            if (!$preview && !hash_equals($data['expected_hash'], $beforeHash)
+                && !((int) $before->fk_product === $target && hash_equals($data['expected_hash'], $sourceHash))) {
+                throw new RuntimeException('Supplier price changed since the reviewed preview', 409);
+            }
+            $desired = clone $before;
+            $desired->fk_product = (string) $target;
+            $changed = (int) $before->fk_product !== $target;
+            if (!$preview && $changed) {
+                $record = $this->createSupplierPriceRecord();
+                if ($record->fetch($data['price_id']) <= 0 || (int) $record->id !== $data['price_id']
+                    || (int) $record->entity !== $entity || (int) $record->fk_soc !== $data['supplier_id']
+                    || $record->ref_fourn !== $data['supplier_ref'] || (int) $record->fk_product !== $source) {
+                    throw new RuntimeException('Native supplier-price identity could not be verified', 409);
+                }
+                // Native CommonObject setter writes only fk_product, builds oldcopy
+                // and emits the same native MODIFY event as DAO update(). The empty
+                // final argument preserves fk_user and avoids fk_user_modif, which
+                // does not exist on this native table. No price recalculation occurs.
+                if ($record->setValueFrom('fk_product', $target, '', null, 'int', '', $actor, 'PRODUCTFOURNISSEURPRICE_MODIFY', '') <= 0) {
+                    throw new RuntimeException('Native supplier mapping update failed; transaction rolled back', 500);
+                }
+                $readback = $this->rows('SELECT * FROM '.MAIN_DB_PREFIX.'product_fournisseur_price WHERE rowid='.$data['price_id']);
+                if (count($readback) !== 1 || !hash_equals($this->mappingHash($desired), $this->mappingHash($readback[0]))) {
+                    throw new RuntimeException('Supplier mapping readback changed fields other than product identity and timestamp', 500);
+                }
+            }
+            if ($preview) {
+                if (!$this->db->rollback()) throw new RuntimeException('Supplier mapping preview rollback failed', 500);
+            } elseif (!$this->db->commit()) {
+                throw new RuntimeException('Supplier mapping commit failed; reconcile state before retrying', 500);
+            }
+            $open = false;
+            $result = array('status'=>$preview ? 'preview' : 'applied', 'entity'=>$entity, 'price_id'=>$data['price_id'],
+                'catalog_entity'=>(int) $products[$target]->entity, 'global_catalog_override'=>$catalogOverride,
+                'before_product_id'=>(int) $before->fk_product, 'after_product_id'=>$target, 'before_hash'=>$beforeHash,
+                'after_hash'=>$this->mappingHash($desired), 'source_hash'=>$sourceHash, 'changed'=>$changed);
+            $audit = array_merge(array('operation'=>'supplier_product_identity', 'actor_id'=>(int) $actor->id,
+                'supplier_id'=>$data['supplier_id'], 'supplier_ref'=>$data['supplier_ref'], 'source_product_id'=>$source,
+                'reason'=>$data['reason']), $result);
+            dol_syslog(__METHOD__.' '.json_encode($audit, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), LOG_INFO);
+            return $result;
+        } catch (Throwable $error) {
+            if ($open && !$this->db->rollback()) {
+                throw new RuntimeException('Supplier mapping rollback failed; reconcile state before retrying', 500, $error);
+            }
+            throw $error;
+        }
+    }
+
+    /** Native DAO factory; fixtures override it without loading Dolibarr. */
+    protected function createSupplierPriceRecord()
+    {
+        if (!class_exists('ProductFournisseurPrice')) {
+            if (!defined('DOL_DOCUMENT_ROOT') || !is_file(DOL_DOCUMENT_ROOT.'/product/class/productfournisseurprice.class.php')) {
+                throw new RuntimeException('Native supplier-price DAO is unavailable', 500);
+            }
+            require_once DOL_DOCUMENT_ROOT.'/product/class/productfournisseurprice.class.php';
+        }
+        return new ProductFournisseurPrice($this->db);
+    }
+
+    private function authorize($actor)
+    {
+        if (!$actor || empty($actor->admin) || empty($actor->id) || !empty($actor->socid)
+            || !$actor->hasRight('produit', 'lire') || !$actor->hasRight('produit', 'creer')
+            || !$actor->hasRight('fournisseur', 'facture', 'creer')
+            || (!$actor->hasRight('fournisseur', 'commande', 'creer') && !$actor->hasRight('supplier_order', 'creer'))) {
+            throw new RuntimeException('Internal administrator with product and supplier invoice/order write permissions required', 403);
+        }
+        if (!isModEnabled('kreatools')) throw new RuntimeException('KreaTools must be enabled in the selected company', 409);
+    }
+
+    private function validateMapping($data)
+    {
+        if (!is_array($data) || array_diff(array_keys($data), array('price_id','supplier_id','supplier_ref',
+            'source_product_id','target_product_id','reason','preview','expected_hash'))) {
+            throw new InvalidArgumentException('Unsupported supplier mapping correction fields', 400);
+        }
+        foreach (array('price_id','supplier_id','source_product_id','target_product_id') as $field) {
+            if (!isset($data[$field]) || !is_int($data[$field]) || $data[$field] < 1) {
+                throw new InvalidArgumentException('Supplier mapping IDs must be positive integers', 400);
+            }
+        }
+        if ($data['source_product_id'] === $data['target_product_id']) {
+            throw new InvalidArgumentException('Source and target products must differ', 400);
+        }
+        foreach (array('supplier_ref'=>128,'reason'=>255) as $field=>$limit) {
+            if (!isset($data[$field]) || !is_string($data[$field]) || trim($data[$field]) === '' || strlen($data[$field]) > $limit
+                || !preg_match('//u', $data[$field]) || preg_match('/[\x00-\x1F\x7F]/', $data[$field])) {
+                throw new InvalidArgumentException('Supplier mapping reference and reason require bounded nonempty text', 400);
+            }
+        }
+        if ((array_key_exists('preview', $data) && !is_bool($data['preview']))
+            || (array_key_exists('expected_hash', $data) && (!is_string($data['expected_hash']) || !preg_match('/^[a-f0-9]{64}$/D', $data['expected_hash'])))
+            || (isset($data['preview']) && !$data['preview'] && !isset($data['expected_hash']))) {
+            throw new InvalidArgumentException('Require boolean preview and a reviewed SHA-256 hash when applying supplier mappings', 400);
+        }
+    }
+
+    private function mappingHash($row)
+    {
+        $stable = clone $row;
+        unset($stable->tms);
+        return $this->hashRow($stable);
     }
 
     private function validate($data)

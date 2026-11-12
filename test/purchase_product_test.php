@@ -11,10 +11,16 @@ define('MAIN_DB_PREFIX', 'test_');
 if (!defined('LOG_INFO')) define('LOG_INFO', 6);
 $conf = (object) array('entity'=>8);
 $purchaseModuleEnabled = true;
+$purchaseMulticompanyEnabled = false;
+$purchaseVisibleProductEntities = '1,8';
 $auditMessages = array();
 $checks = 0;
-function getEntity($element) { return '1,8'; }
-function isModEnabled($module) { global $purchaseModuleEnabled; return $module==='kreatools' && $purchaseModuleEnabled; }
+function getEntity($element) { global $purchaseVisibleProductEntities; return $element==='product' ? $purchaseVisibleProductEntities : '1,8'; }
+function isModEnabled($module)
+{
+    global $purchaseModuleEnabled, $purchaseMulticompanyEnabled;
+    return ($module==='kreatools' && $purchaseModuleEnabled) || ($module==='multicompany' && $purchaseMulticompanyEnabled);
+}
 function dol_syslog($message, $level) { global $auditMessages; $auditMessages[] = $message; }
 function purchaseCheck($condition, $message)
 {
@@ -27,6 +33,7 @@ class PurchaseTestActor
 {
     public $id = 7;
     public $admin = 1;
+    public $entity = 8;
     public $socid = 0;
     public $denied = array();
     public function hasRight(...$path) { return !in_array(implode('/', $path), $this->denied, true); }
@@ -42,6 +49,7 @@ class PurchaseTestDb
     public $scenario = '';
     public $commits = 0;
     public $rollbacks = 0;
+    public $nativeCalls = array();
     private $original;
     private $affected = 0;
 
@@ -101,6 +109,7 @@ class PurchaseTestDb
             $table=$m[1]; $id=(int) $m[2];
             purchaseCheck(isset($this->store[$table]), 'Query escaped permitted fixture tables');
             if ($this->scenario==='read_failure' && $table==='facture_fourn_det') return false;
+            if ($this->scenario==='mapping_read_failure' && $table==='product_fournisseur_price') return false;
             if (isset($this->store[$table][$id])) {
                 $row=$this->store[$table][$id];
                 if ($this->scenario==='bad_readback' && $this->writes && empty($m[3]) && $table==='facture_fourn_det') {
@@ -345,4 +354,206 @@ purchaseCheck(purchasePreview($db,$actor,$input)['status']==='preview','Maximum 
 $last=end($auditMessages); $json=substr($last,strpos($last,' ')+1); $audit=json_decode($json,true,512,JSON_THROW_ON_ERROR);
 purchaseCheck($audit['operation']==='purchase_product_identity' && $audit['actor_id']===7 && $audit['entity']===8
     && $audit['reason']!=='' && !empty($audit['lines'][0]['before_hash']), 'Audit lacks actor, entity, reason or evidence hashes');
-echo 'PASS: '.$checks." checks; permissions, exact scope, raw hashes, replay/conflict, approved orders, lock order, identity-only SQL and atomic rollback\n";
+
+class PurchaseMappingTestService extends KreaToolsPurchaseProduct
+{
+    private $fixtureDb;
+    public function __construct($db) { parent::__construct($db); $this->fixtureDb=$db; }
+    protected function createSupplierPriceRecord() { return new PurchaseMappingNativeRecord($this->fixtureDb); }
+}
+
+/** Models the native setter contract without loading Dolibarr or writing business data. */
+class PurchaseMappingNativeRecord
+{
+    private $db;
+    public $id;
+    public $entity;
+    public $fk_soc;
+    public $fk_product;
+    public $ref_fourn;
+    public function __construct($db) { $this->db=$db; }
+    public function fetch($id)
+    {
+        if ($this->db->scenario==='native_fetch_failure') return 0;
+        $row=$this->db->store['product_fournisseur_price'][$id];
+        $this->id=(int) $row['rowid'];
+        foreach (array('entity','fk_soc','fk_product','ref_fourn') as $field) $this->$field=$row[$field];
+        return 1;
+    }
+    public function setValueFrom(...$args)
+    {
+        purchaseCheck(count($args)===9 && $args[0]==='fk_product' && $args[1]===600 && $args[2]==='' && $args[3]===null
+            && $args[4]==='int' && $args[5]==='' && $args[6] instanceof PurchaseTestActor
+            && $args[7]==='PRODUCTFOURNISSEURPRICE_MODIFY' && $args[8]==='', 'Unsafe native setter signature or disabled native trigger');
+        purchaseCheck($this->db->transaction_opened===1,'Native setter called outside atomic outer transaction');
+        $this->db->nativeCalls[]=$args;
+        if ($this->db->scenario==='native_nochange') return 1;
+        $row=&$this->db->store['product_fournisseur_price'][$this->id];
+        $row['fk_product']='600'; $row['tms']='Native automatic timestamp'; $this->db->writes++;
+        if ($this->db->scenario==='native_change_price') $row['unitprice']='99.00000000';
+        if ($this->db->scenario==='native_trigger_failure') return -2;
+        return 1;
+    }
+}
+
+function purchaseMappingDb()
+{
+    $db=new PurchaseTestDb();
+    $db->store['product_fournisseur_price'][765]+=array('tms'=>'Original timestamp','datec'=>'2024-05-24 00:00:00',
+        'unitprice'=>'9.00000000','quantity'=>'1','fk_user'=>'12','packaging'=>null,'remise_percent'=>'0',
+        'multicurrency_code'=>'EUR','multicurrency_price'=>'9.00000000','import_key'=>null);
+    $db->store['product_fournisseur_price_log']=array(1=>array('rowid'=>'1','fk_product_fournisseur'=>'765',
+        'price'=>'9.00000000','quantity'=>'1','datec'=>'2024-05-24 00:00:00'));
+    return $db;
+}
+function purchaseMappingInput()
+{
+    return array('price_id'=>765,'supplier_id'=>102,'supplier_ref'=>'CA21297','source_product_id'=>500,
+        'target_product_id'=>600,'reason'=>'Correct explicitly reviewed supplier mapping identity');
+}
+function purchaseMappingPreview($db,$actor,$input)
+{
+    unset($input['preview']);
+    return (new PurchaseMappingTestService($db))->executeSupplierMapping($actor,$input);
+}
+function purchaseMappingApply($preview,$input)
+{
+    $input['preview']=false; $input['expected_hash']=$preview['before_hash']; return $input;
+}
+function purchaseMappingReject($db,$actor,$input,$code)
+{
+    try { (new PurchaseMappingTestService($db))->executeSupplierMapping($actor,$input); }
+    catch (Throwable $error) {
+        purchaseCheck($error->getCode()===$code, 'Wrong mapping rejection '.$error->getCode().': '.$error->getMessage());
+        return;
+    }
+    throw new Exception('Expected supplier mapping rejection '.$code);
+}
+
+$conf->entity=1; // Price owner is company 1; both products belong to visible company 8.
+$db=purchaseMappingDb(); $db->store['product_fournisseur_price'][765]['fk_product']='500'; $original=$db->store;
+$input=purchaseMappingInput(); $preview=purchaseMappingPreview($db,$actor,$input);
+purchaseCheck($preview['status']==='preview' && $preview['entity']===1 && $preview['changed']===true
+    && $db->store===$original && !$db->writes && !$db->nativeCalls,'Mapping preview wrote or required the native DAO');
+purchaseCheck(!array_filter($db->queries,function($sql){return strpos($sql,'FOR UPDATE')!==false;}),'Mapping preview took write locks');
+$apply=purchaseMappingApply($preview,$input);
+$db->store['product_fournisseur_price'][765]['tms']='Changed after preview';
+$result=(new PurchaseMappingTestService($db))->executeSupplierMapping($actor,$apply);
+$expected=$original; $expected['product_fournisseur_price'][765]['fk_product']='600';
+$expected['product_fournisseur_price'][765]['tms']='Native automatic timestamp';
+purchaseCheck($result['changed']===true && $result['after_hash']===$preview['after_hash'] && $db->store===$expected,
+    'Native mapping changed prices/history/ownership or rejected volatile timestamp');
+purchaseCheck(count($db->nativeCalls)===1,'Mapping did not invoke the native setter exactly once');
+$locks=array_values(array_filter($db->queries,function($sql){return strpos($sql,'FOR UPDATE')!==false;}));
+purchaseCheck(strpos($locks[0],'product WHERE rowid=500')!==false && strpos($locks[1],'product WHERE rowid=600')!==false
+    && strpos($locks[2],'societe WHERE rowid=102')!==false && strpos($locks[3],'product_fournisseur_price WHERE rowid=765')!==false,
+    'Mapping lock order differs from product/supplier/price ordering');
+$db->store['product_fournisseur_price'][765]['tms']='Changed again before retry';
+$replay=(new PurchaseMappingTestService($db))->executeSupplierMapping($actor,$apply);
+purchaseCheck(!$replay['changed'] && $db->writes===1 && count($db->nativeCalls)===1,'Mapping retry wrote again or failed timestamp independence');
+$currentPreview=purchaseMappingPreview($db,$actor,$input);
+purchaseCheck(!(new PurchaseMappingTestService($db))->executeSupplierMapping($actor,purchaseMappingApply($currentPreview,$input))['changed'],
+    'Already desired mapping preview could not be applied');
+$message=end($auditMessages); $audit=json_decode(substr($message,strpos($message,' ')+1),true,512,JSON_THROW_ON_ERROR);
+purchaseCheck($audit['operation']==='supplier_product_identity' && $audit['actor_id']===7 && $audit['price_id']===765
+    && $audit['entity']===1 && $audit['reason']!=='' && $audit['after_product_id']===600,'Supplier mapping audit lacks identity and reason');
+$db->store['product_fournisseur_price'][765]['price']='8.00000000';
+purchaseMappingReject($db,$actor,$apply,409); purchaseCheck($db->writes===1,'Mapping replay accepted unrelated price mutation');
+
+foreach (array('native_fetch_failure'=>409,'native_trigger_failure'=>500,'native_change_price'=>500,
+    'native_nochange'=>500,'commit_failure'=>500,'mapping_read_failure'=>500) as $scenario=>$code) {
+    $db=purchaseMappingDb(); $db->store['product_fournisseur_price'][765]['fk_product']='500';
+    $input=purchaseMappingInput(); $apply=purchaseMappingApply(purchaseMappingPreview($db,$actor,$input),$input);
+    $original=$db->store; $db->scenario=$scenario; purchaseMappingReject($db,$actor,$apply,$code);
+    purchaseCheck($db->store===$original && !$db->transaction_opened && $db->rollbacks>=2,'Native mapping rollback failed: '.$scenario);
+}
+foreach (array('wrong_owner','source_hidden','target_hidden','supplier_hidden','wrong_supplier','wrong_reference',
+    'reference_case','wrong_product','different_type','missing_price') as $scenario) {
+    $db=purchaseMappingDb(); $db->store['product_fournisseur_price'][765]['fk_product']='500'; $code=409;
+    if ($scenario==='wrong_owner') { $db->store['product_fournisseur_price'][765]['entity']='8'; $code=403; }
+    if ($scenario==='source_hidden') { $db->store['product'][500]['entity']='9'; $code=403; }
+    if ($scenario==='target_hidden') { $db->store['product'][600]['entity']='9'; $code=403; }
+    if ($scenario==='supplier_hidden') { $db->store['societe'][102]['entity']='9'; $code=403; }
+    if ($scenario==='wrong_supplier') $db->store['product_fournisseur_price'][765]['fk_soc']='103';
+    if ($scenario==='wrong_reference') $db->store['product_fournisseur_price'][765]['ref_fourn']='DIFFERENT';
+    if ($scenario==='reference_case') $db->store['product_fournisseur_price'][765]['ref_fourn']='ca21297';
+    if ($scenario==='wrong_product') $db->store['product_fournisseur_price'][765]['fk_product']='999';
+    if ($scenario==='different_type') $db->store['product'][600]['fk_product_type']='1';
+    if ($scenario==='missing_price') unset($db->store['product_fournisseur_price'][765]);
+    $original=$db->store; purchaseMappingReject($db,$actor,purchaseMappingInput(),$code);
+    purchaseCheck($db->store===$original && !$db->writes && !$db->transaction_opened,'Unsafe mapping scope acceptance: '.$scenario);
+}
+foreach (array(array('produit/lire'),array('produit/creer'),array('fournisseur/facture/creer'),
+    array('fournisseur/commande/creer','supplier_order/creer')) as $denied) {
+    $actor->denied=$denied; $db=purchaseMappingDb(); purchaseMappingReject($db,$actor,purchaseMappingInput(),403);
+    purchaseCheck(!$db->queries,'Mapping permission denial reached database');
+}
+$actor->denied=array();
+foreach (array('admin'=>0,'socid'=>42) as $field=>$value) {
+    $old=$actor->$field; $actor->$field=$value; $db=purchaseMappingDb(); purchaseMappingReject($db,$actor,purchaseMappingInput(),403);
+    purchaseCheck(!$db->queries,'Mapping external/nonadmin denial reached database'); $actor->$field=$old;
+}
+$purchaseModuleEnabled=false; $db=purchaseMappingDb(); purchaseMappingReject($db,$actor,purchaseMappingInput(),409);
+purchaseCheck(!$db->queries,'Disabled module allowed mapping database access'); $purchaseModuleEnabled=true;
+$db=purchaseMappingDb(); $db->transaction_opened=1; purchaseMappingReject($db,$actor,purchaseMappingInput(),409);
+purchaseCheck(!$db->queries && $db->transaction_opened===1,'Mapping disturbed existing transaction');
+$db=purchaseMappingDb(); $db->store['product_fournisseur_price'][765]['fk_product']='500';
+$input=purchaseMappingInput(); $apply=purchaseMappingApply(purchaseMappingPreview($db,$actor,$input),$input);
+$db->store['product_fournisseur_price'][765]['quantity']='2';
+purchaseMappingReject($db,$actor,$apply,409); purchaseCheck(!$db->writes,'Mapping accepted stale raw quantity');
+$bad=array();
+$d=purchaseMappingInput(); $d['entity']=8; $bad[]=$d;
+$d=purchaseMappingInput(); $d['updates']=array(); $bad[]=$d;
+$d=purchaseMappingInput(); $d['confirm_unreferenced']=true; $bad[]=$d;
+$d=purchaseMappingInput(); $d['price_id']='765'; $bad[]=$d;
+$d=purchaseMappingInput(); $d['supplier_ref']=''; $bad[]=$d;
+$d=purchaseMappingInput(); $d['supplier_ref']="BAD\0"; $bad[]=$d;
+$d=purchaseMappingInput(); $d['target_product_id']=500; $bad[]=$d;
+$d=purchaseMappingInput(); $d['reason']=str_repeat('x',256); $bad[]=$d;
+$d=purchaseMappingInput(); $d['preview']='false'; $bad[]=$d;
+$d=purchaseMappingInput(); $d['preview']=null; $bad[]=$d;
+$d=purchaseMappingInput(); $d['preview']=false; $bad[]=$d;
+$d=purchaseMappingInput(); $d['expected_hash']='bad'; $bad[]=$d;
+foreach ($bad as $input) {
+    $db=purchaseMappingDb(); purchaseMappingReject($db,$actor,$input,400); purchaseCheck(!$db->queries,'Malformed mapping input reached database');
+}
+
+// Global administrators may repair an existing legacy cross-catalog mapping,
+// without moving its owning price entity or changing catalog sharing/products.
+$purchaseVisibleProductEntities='1'; $purchaseMulticompanyEnabled=true; $actor->entity=0;
+$db=purchaseMappingDb(); $db->store['product_fournisseur_price'][765]['fk_product']='500'; $original=$db->store;
+$input=purchaseMappingInput(); $preview=purchaseMappingPreview($db,$actor,$input);
+purchaseCheck($preview['global_catalog_override']===true && $preview['catalog_entity']===8 && $preview['entity']===1,
+    'Global legacy catalog exception was not explicit');
+$apply=purchaseMappingApply($preview,$input);
+$result=(new PurchaseMappingTestService($db))->executeSupplierMapping($actor,$apply);
+$expected=$original; $expected['product_fournisseur_price'][765]['fk_product']='600';
+$expected['product_fournisseur_price'][765]['tms']='Native automatic timestamp';
+purchaseCheck($result['global_catalog_override']===true && $db->store===$expected
+    && $db->store['product_fournisseur_price'][765]['entity']==='1', 'Global exception changed price ownership/catalog/history');
+purchaseCheck(!(new PurchaseMappingTestService($db))->executeSupplierMapping($actor,$apply)['changed'],
+    'Global legacy catalog correction was not idempotent');
+foreach (array(8,1,null,false,'invalid','00') as $actorEntity) {
+    $actor->entity=$actorEntity; $db=purchaseMappingDb(); $db->store['product_fournisseur_price'][765]['fk_product']='500';
+    purchaseMappingReject($db,$actor,purchaseMappingInput(),403); purchaseCheck(!$db->writes,'Nonglobal actor used hidden catalog exception');
+}
+$actor->entity=0; $purchaseMulticompanyEnabled=false; $db=purchaseMappingDb();
+$db->store['product_fournisseur_price'][765]['fk_product']='500';
+purchaseMappingReject($db,$actor,purchaseMappingInput(),403); purchaseCheck(!$db->writes,'Hidden catalog exception ran without MultiCompany');
+$purchaseMulticompanyEnabled=true; $db=purchaseMappingDb(); $db->store['product_fournisseur_price'][765]['fk_product']='500';
+$db->store['product'][600]['entity']='9'; purchaseMappingReject($db,$actor,purchaseMappingInput(),403);
+purchaseCheck(!$db->writes,'Global actor crossed distinct hidden catalog owners');
+$db=purchaseMappingDb(); $db->store['product_fournisseur_price'][765]['fk_product']='999';
+purchaseMappingReject($db,$actor,purchaseMappingInput(),409); purchaseCheck(!$db->writes,'Global exception accepted an unanchored mapping');
+$db=purchaseMappingDb(); $db->store['product_fournisseur_price'][765]['fk_product']='500';
+$db->store['product_fournisseur_price'][765]['entity']='8'; purchaseMappingReject($db,$actor,purchaseMappingInput(),403);
+purchaseCheck(!$db->writes,'Global actor bypassed direct supplier-price ownership');
+$actor->entity='0'; $db=purchaseMappingDb(); $db->store['product_fournisseur_price'][765]['fk_product']='500';
+purchaseCheck(purchaseMappingPreview($db,$actor,purchaseMappingInput())['global_catalog_override']===true,
+    'Explicit native string-zero global administrator was rejected');
+$purchaseVisibleProductEntities='1,8'; $db=purchaseMappingDb(); $db->store['product_fournisseur_price'][765]['fk_product']='500';
+$db->store['product'][600]['entity']='1'; purchaseMappingReject($db,$actor,purchaseMappingInput(),403);
+purchaseCheck(!$db->writes,'Global actor moved a price mapping to a different visible catalog owner');
+$actor->entity=8; $purchaseVisibleProductEntities='1,8'; $purchaseMulticompanyEnabled=false;
+$conf->entity=8;
+echo 'PASS: '.$checks." checks; purchase and supplier mapping permissions/scope, raw hashes, replay, native setter/trigger, unchanged prices/history, approved orders and atomic rollback\n";

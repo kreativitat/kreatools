@@ -3,6 +3,7 @@
 ## [1.10.1] - 2026-11-12
 
 ### Added
+- Add a company-owned supplier catalog product-link correction using the native selective update and trigger, preserving price-row identity, prices and history.
 - Permit an empty stored supplier reference only with explicit `confirm_unreferenced=true`, an existing target supplier-price mapping and the same administrator, raw-row hash and transaction protections. Preserve the empty reference and all other fields.
 
 ## [1.10.0] - 2026-11-12

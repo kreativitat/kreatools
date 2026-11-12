@@ -75,6 +75,27 @@ class KreatoolsApi extends DolibarrApi
     }
 
     /**
+     * Correct one company-owned supplier-price product link without repricing.
+     *
+     * @param array $request_data price_id, supplier_id, supplier_ref, source_product_id, target_product_id, reason, optional preview/expected_hash
+     * @return array
+     * @url POST supplierproductlink
+     */
+    public function supplierProductLink($request_data = null)
+    {
+        try {
+            return (new KreaToolsPurchaseProduct($this->db))->executeSupplierMapping(DolibarrApiAccess::$user, $request_data);
+        } catch (Throwable $error) {
+            $code = (int) $error->getCode();
+            if (!in_array($code, array(400, 403, 409, 500), true)) {
+                dol_syslog(__METHOD__.' unexpected supplier product link correction failure', LOG_ERR);
+                throw new RestException(500, 'Supplier product link correction failed; reconcile before retrying');
+            }
+            throw new RestException($code, $error->getMessage());
+        }
+    }
+
+    /**
      * Preview or create a paid Monthly Settlement receipt in the selected entity.
      * Defaults to preview. Payment date is the first day of the month following the supplied period.
      *

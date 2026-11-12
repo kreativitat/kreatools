@@ -109,16 +109,20 @@ class PurchaseTestDb
                 $rows=array($row);
             }
         } elseif (strpos($sql,'SELECT * FROM test_product_fournisseur_price WHERE ')===0) {
-            purchaseCheck(strpos($sql,"fk_soc=102 AND ref_fourn='CA21297' AND entity IN (1,8) ORDER BY rowid")!==false,
+            $byTarget = strpos($sql,'fk_soc=102 AND fk_product=600 AND entity IN (1,8) ORDER BY rowid')!==false;
+            purchaseCheck($byTarget || strpos($sql,"fk_soc=102 AND ref_fourn='CA21297' AND entity IN (1,8) ORDER BY rowid")!==false,
                 'Supplier mapping read lost native entity or exact-reference scope');
-            $rows=array_values($this->store['product_fournisseur_price']);
-        } elseif (preg_match("/^UPDATE test_(facture_fourn_det|commande_fournisseurdet) SET fk_product=600 WHERE rowid=(\d+) AND (fk_facture_fourn|fk_commande)=(\d+) AND fk_product=500 AND ref='CA21297'$/D",$sql,$m)) {
+            $rows=array_values(array_filter($this->store['product_fournisseur_price'],function($row) use ($byTarget) {
+                return $row['fk_soc']==='102' && in_array($row['entity'],array('1','8'),true)
+                    && (!$byTarget || $row['fk_product']==='600');
+            }));
+        } elseif (preg_match("/^UPDATE test_(facture_fourn_det|commande_fournisseurdet) SET fk_product=600 WHERE rowid=(\d+) AND (fk_facture_fourn|fk_commande)=(\d+) AND fk_product=500 AND ref='(CA21297|)'$/D",$sql,$m)) {
             purchaseCheck($this->transaction_opened===1, 'Write occurred outside outer transaction');
             $table=$m[1]; $id=(int) $m[2];
             if ($this->scenario==='write_failure' && $id===1001) return false;
             if ($this->scenario==='zero_affected') return (object) array('rows'=>array());
             $row=&$this->store[$table][$id];
-            purchaseCheck($row[$m[3]]===$m[4] && $row['fk_product']==='500' && $row['ref']==='CA21297', 'Write guard failed');
+            purchaseCheck($row[$m[3]]===$m[4] && $row['fk_product']==='500' && $row['ref']===$m[5], 'Write guard failed');
             $row['fk_product']='600'; $this->writes++; $this->affected=1;
         } else {
             throw new Exception('Unexpected or unrelated mutation: '.$sql);
@@ -132,6 +136,19 @@ function purchaseInput($updates=null)
     return array('supplier_id'=>102,'supplier_ref'=>'CA21297','source_product_id'=>500,'target_product_id'=>600,
         'reason'=>'Correct reviewed historical supplier product identity', 'updates'=>$updates ?: array(
             array('document_type'=>'supplier_invoice','document_id'=>100,'line_id'=>1000)));
+}
+function purchaseBlankInput($updates=null)
+{
+    $input=purchaseInput($updates); $input['supplier_ref']=''; $input['confirm_unreferenced']=true;
+    return $input;
+}
+function purchaseBlankDb()
+{
+    $db=new PurchaseTestDb();
+    $db->store['facture_fourn_det'][1000]['ref']='';
+    $db->store['facture_fourn_det'][1001]['ref']='';
+    $db->store['product_fournisseur_price'][765]['ref_fourn']='DIFFERENT-STORED-SUPPLIER-CODE';
+    return $db;
 }
 function purchasePreview($db, $actor, $input)
 {
@@ -258,6 +275,41 @@ purchaseReject($db,$actor,$apply,409); purchaseCheck(!$db->writes,'Changed previ
 $db=new PurchaseTestDb(); $db->transaction_opened=1;
 purchaseReject($db,$actor,purchaseInput(),409); purchaseCheck(!$db->queries && $db->transaction_opened===1,'Nested transaction changed outer state');
 
+// Empty stored references require an explicit choice, without inventing a code.
+$db=purchaseBlankDb(); $original=$db->store; $input=purchaseBlankInput();
+$preview=purchasePreview($db,$actor,$input); $apply=purchaseApplyInput($preview,$input);
+purchaseCheck($preview['changed_lines']===1 && !$db->writes && $db->store===$original,'Blank-reference preview changed data');
+$result=(new KreaToolsPurchaseProduct($db))->execute($actor,$apply);
+$expected=$original; $expected['facture_fourn_det'][1000]['fk_product']='600';
+purchaseCheck($result['changed_lines']===1 && $db->store===$expected && $db->store['facture_fourn_det'][1000]['ref']==='',
+    'Explicit blank correction changed reference or unrelated fields');
+$writes=$db->writes; $replay=(new KreaToolsPurchaseProduct($db))->execute($actor,$apply);
+purchaseCheck($replay['changed_lines']===0 && $db->writes===$writes,'Blank correction replay wrote twice');
+$message=end($auditMessages); $audit=json_decode(substr($message,strpos($message,' ')+1),true,512,JSON_THROW_ON_ERROR);
+purchaseCheck($audit['confirm_unreferenced']===true && $audit['supplier_ref']==='', 'Explicit blank confirmation missing from audit');
+foreach (array('missing','inactive','wrong_product','foreign_entity','wrong_supplier','stored_nonblank','stored_null','stored_space') as $scenario) {
+    $db=purchaseBlankDb();
+    if ($scenario==='missing') $db->store['product_fournisseur_price']=array();
+    if ($scenario==='inactive') $db->store['product_fournisseur_price'][765]['status']='0';
+    if ($scenario==='wrong_product') $db->store['product_fournisseur_price'][765]['fk_product']='500';
+    if ($scenario==='foreign_entity') $db->store['product_fournisseur_price'][765]['entity']='9';
+    if ($scenario==='wrong_supplier') $db->store['product_fournisseur_price'][765]['fk_soc']='103';
+    if ($scenario==='stored_nonblank') $db->store['facture_fourn_det'][1000]['ref']='CA21297';
+    if ($scenario==='stored_null') $db->store['facture_fourn_det'][1000]['ref']=null;
+    if ($scenario==='stored_space') $db->store['facture_fourn_det'][1000]['ref']=' ';
+    $original=$db->store; purchaseReject($db,$actor,purchaseBlankInput(),409);
+    purchaseCheck($db->store===$original && !$db->writes && !$db->transaction_opened, 'Unsafe blank-reference acceptance: '.$scenario);
+}
+$db=purchaseBlankDb(); $input=purchaseBlankInput(array(
+    array('document_type'=>'supplier_invoice','document_id'=>100,'line_id'=>1000),
+    array('document_type'=>'supplier_invoice','document_id'=>101,'line_id'=>1001),
+));
+$apply=purchaseApplyInput(purchasePreview($db,$actor,$input),$input); $original=$db->store; $db->scenario='write_failure';
+purchaseReject($db,$actor,$apply,409);
+purchaseCheck($db->store===$original && !$db->transaction_opened && $db->writes===1,'Blank correction did not roll back its first write');
+$db=new PurchaseTestDb(); $input=purchaseInput(); $input['confirm_unreferenced']=false;
+purchaseCheck(purchasePreview($db,$actor,$input)['status']==='preview','Explicit false changed normal reference behavior');
+
 $bad=array();
 $d=purchaseInput(); $d['entity']=1; $bad[]=$d;
 $d=purchaseInput(); $d['preview']=null; $bad[]=$d;
@@ -276,6 +328,14 @@ $d=purchaseInput(); $d['preview']=false; $bad[]=$d;
 $d=purchaseInput(); $d['updates'][]=$d['updates'][0]; $bad[]=$d;
 $d=purchaseInput(); $d['updates']=array_fill(0,101,$d['updates'][0]); $bad[]=$d;
 $d=purchaseInput(); $d['updates']=array(1=>$d['updates'][0]); $bad[]=$d;
+$d=purchaseBlankInput(); unset($d['confirm_unreferenced']); $bad[]=$d;
+$d=purchaseBlankInput(); $d['confirm_unreferenced']=false; $bad[]=$d;
+$d=purchaseBlankInput(); $d['confirm_unreferenced']='true'; $bad[]=$d;
+$d=purchaseBlankInput(); $d['confirm_unreferenced']='false'; $bad[]=$d;
+$d=purchaseBlankInput(); $d['confirm_unreferenced']=null; $bad[]=$d;
+$d=purchaseInput(); $d['confirm_unreferenced']=true; $bad[]=$d;
+$d=purchaseBlankInput(); $d['preview']=false; $bad[]=$d;
+$d=purchaseBlankInput(); $d['supplier_ref']=' '; $bad[]=$d;
 foreach ($bad as $input) {
     $db=new PurchaseTestDb(); purchaseReject($db,$actor,$input,400); purchaseCheck(!$db->queries,'Malformed input reached database');
 }

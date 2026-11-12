@@ -1,5 +1,10 @@
 # CHANGELOG KREATOOLS FOR [DOLIBARR ERP CRM](https://www.dolibarr.org)
 
+## [1.10.1] - 2026-11-12
+
+### Added
+- Permit an empty stored supplier reference only with explicit `confirm_unreferenced=true`, an existing target supplier-price mapping and the same administrator, raw-row hash and transaction protections. Preserve the empty reference and all other fields.
+
 ## [1.10.0] - 2026-11-12
 
 ### Added

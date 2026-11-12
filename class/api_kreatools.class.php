@@ -56,7 +56,7 @@ class KreatoolsApi extends DolibarrApi
      * Preview or atomically correct product links on existing purchase records.
      * Preserves financial values, document status and historical stock evidence.
      *
-     * @param array $request_data supplier_id, supplier_ref, source_product_id, target_product_id, updates, reason, optional preview
+     * @param array $request_data supplier_id, supplier_ref, source_product_id, target_product_id, updates, reason, optional preview/confirm_unreferenced
      * @return array
      * @url POST purchaseproductlinks
      */

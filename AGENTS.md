@@ -10,4 +10,4 @@
 
 See `docs/product-accounting.md` for the API, concurrency and native trigger behavior.
 
-- KreaTools 1.10.0 purchase product-link corrections are explicit administrative metadata repairs: only line `fk_product` changes. Do not use draft/revalidate or generic invoice PUT for historical corrections. Preserve stock and financial history; see `docs/purchase-product-links.md`.
+- KreaTools 1.10.1 purchase product-link corrections are explicit administrative metadata repairs: only line `fk_product` changes. Do not use draft/revalidate or generic invoice PUT for historical corrections. Preserve stock and financial history; see `docs/purchase-product-links.md`.

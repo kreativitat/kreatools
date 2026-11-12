@@ -49,6 +49,7 @@ class KreaToolsPurchaseProduct
         if (!isModEnabled('kreatools')) throw new RuntimeException('KreaTools must be enabled in the selected company', 409);
         $updates = $this->validate($data);
         $preview = !array_key_exists('preview', $data) || $data['preview'];
+        $confirmUnreferenced = !empty($data['confirm_unreferenced']);
         $entity = (int) $conf->entity;
         if ($entity < 1) throw new RuntimeException('Select a company before correcting purchases', 409);
         if (!empty($this->db->transaction_opened)) {
@@ -79,19 +80,29 @@ class KreaToolsPurchaseProduct
             if (count($supplier) !== 1 || !in_array((int) $supplier[0]->entity, $this->entities('societe'), true)) {
                 throw new RuntimeException('Supplier is not visible in the selected company', 403);
             }
+            // Explicitly unreferenced lines retain their empty reference; require a
+            // real supplier relationship for the target without inventing a code.
+            $mappingFilter = $confirmUnreferenced ? 'fk_product='.$target : "ref_fourn='".$this->db->escape($data['supplier_ref'])."'";
             $mapping = $this->rows('SELECT * FROM '.MAIN_DB_PREFIX.'product_fournisseur_price WHERE fk_soc='.$data['supplier_id']
-                ." AND ref_fourn='".$this->db->escape($data['supplier_ref'])."' AND entity IN ("
+                .' AND '.$mappingFilter.' AND entity IN ('
                 .implode(',', $this->entities('productsupplierprice')).') ORDER BY rowid'.$lock);
             $mapped = false;
             foreach ($mapping as $row) {
+                if (isset($row->status) && (int) $row->status !== 1) continue;
+                if ($confirmUnreferenced) {
+                    if ((int) $row->fk_product === $target) $mapped = true;
+                    continue;
+                }
                 // SQL collations may ignore case or trailing spaces; identity is exact.
-                if ((string) $row->ref_fourn !== $data['supplier_ref'] || (isset($row->status) && (int) $row->status !== 1)) continue;
+                if ((string) $row->ref_fourn !== $data['supplier_ref']) continue;
                 if ((int) $row->fk_product !== $target) {
                     throw new RuntimeException('Supplier reference has a conflicting active product mapping', 409);
                 }
                 $mapped = true;
             }
-            if (!$mapped) throw new RuntimeException('Exact active supplier reference must already map to the target product', 409);
+            if (!$mapped) throw new RuntimeException($confirmUnreferenced
+                ? 'Target product requires an active supplier price in the selected company scope'
+                : 'Exact active supplier reference must already map to the target product', 409);
 
             // Lock all parents before any lines, in deterministic table/ID order.
             $parents = array();
@@ -115,7 +126,7 @@ class KreaToolsPurchaseProduct
                     throw new RuntimeException('Purchase line does not belong to the specified document', 403);
                 }
                 $line = $rows[0];
-                if ((string) $line->ref !== $data['supplier_ref']
+                if ($line->ref !== $data['supplier_ref']
                     || !in_array((int) $line->fk_product, array($source, $target), true)) {
                     throw new RuntimeException('Purchase line product or exact supplier reference does not match', 409);
                 }
@@ -166,7 +177,8 @@ class KreaToolsPurchaseProduct
             $open = false;
             $audit = array('operation'=>'purchase_product_identity', 'actor_id'=>(int) $actor->id, 'entity'=>$entity,
                 'supplier_id'=>$data['supplier_id'], 'supplier_ref'=>$data['supplier_ref'], 'source_product_id'=>$source,
-                'target_product_id'=>$target, 'preview'=>$preview, 'reason'=>$data['reason'], 'changed_lines'=>$changed, 'lines'=>$results);
+                'target_product_id'=>$target, 'preview'=>$preview, 'confirm_unreferenced'=>$confirmUnreferenced,
+                'reason'=>$data['reason'], 'changed_lines'=>$changed, 'lines'=>$results);
             dol_syslog(__METHOD__.' '.json_encode($audit, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), LOG_INFO);
             return array('status'=>$preview ? 'preview' : 'applied', 'entity'=>$entity, 'changed_lines'=>$changed, 'lines'=>$results);
         } catch (Throwable $error) {
@@ -179,7 +191,7 @@ class KreaToolsPurchaseProduct
 
     private function validate($data)
     {
-        $keys = array('supplier_id','supplier_ref','source_product_id','target_product_id','updates','preview','reason');
+        $keys = array('supplier_id','supplier_ref','source_product_id','target_product_id','updates','preview','reason','confirm_unreferenced');
         if (!is_array($data) || array_diff(array_keys($data), $keys)) {
             throw new InvalidArgumentException('Unsupported purchase correction fields', 400);
         }
@@ -191,11 +203,20 @@ class KreaToolsPurchaseProduct
         if ($data['source_product_id'] === $data['target_product_id']) {
             throw new InvalidArgumentException('Source and target products must differ', 400);
         }
+        if (array_key_exists('confirm_unreferenced', $data) && !is_bool($data['confirm_unreferenced'])) {
+            throw new InvalidArgumentException('confirm_unreferenced must be a boolean', 400);
+        }
+        $confirmUnreferenced = !empty($data['confirm_unreferenced']);
         foreach (array('supplier_ref'=>128,'reason'=>255) as $field => $limit) {
-            if (!isset($data[$field]) || !is_string($data[$field]) || trim($data[$field]) === '' || strlen($data[$field]) > $limit
+            if (!isset($data[$field]) || !is_string($data[$field])
+                || (trim($data[$field]) === '' && !($field === 'supplier_ref' && $data[$field] === '' && $confirmUnreferenced))
+                || strlen($data[$field]) > $limit
                 || !preg_match('//u', $data[$field]) || preg_match('/[\x00-\x1F\x7F]/', $data[$field])) {
-                throw new InvalidArgumentException('Supplier reference and reason must be bounded nonempty text without control characters', 400);
+                throw new InvalidArgumentException('Supplier reference and reason require bounded text; empty references require explicit confirmation', 400);
             }
+        }
+        if (($data['supplier_ref'] === '') !== $confirmUnreferenced) {
+            throw new InvalidArgumentException('confirm_unreferenced is required only for an exactly empty supplier reference', 400);
         }
         if ((array_key_exists('preview', $data) && !is_bool($data['preview'])) || empty($data['updates'])
             || !is_array($data['updates']) || count($data['updates']) > 100

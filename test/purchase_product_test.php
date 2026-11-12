@@ -424,7 +424,7 @@ function purchaseMappingReject($db,$actor,$input,$code)
 {
     try { (new PurchaseMappingTestService($db))->executeSupplierMapping($actor,$input); }
     catch (Throwable $error) {
-        purchaseCheck($error->getCode()===$code, 'Wrong mapping rejection '.$error->getCode().': '.$error->getMessage());
+        purchaseCheck($error->getCode()===$code, 'Wrong mapping rejection (expected '.$code.', got '.$error->getCode().'): '.$error->getMessage());
         return;
     }
     throw new Exception('Expected supplier mapping rejection '.$code);
@@ -479,7 +479,8 @@ foreach (array('wrong_owner','source_hidden','target_hidden','supplier_hidden','
     if ($scenario==='reference_case') $db->store['product_fournisseur_price'][765]['ref_fourn']='ca21297';
     if ($scenario==='wrong_product') $db->store['product_fournisseur_price'][765]['fk_product']='999';
     if ($scenario==='different_type') $db->store['product'][600]['fk_product_type']='1';
-    if ($scenario==='missing_price') unset($db->store['product_fournisseur_price'][765]);
+    // Missing and foreign-owned prices share the same non-disclosing access denial.
+    if ($scenario==='missing_price') { unset($db->store['product_fournisseur_price'][765]); $code=403; }
     $original=$db->store; purchaseMappingReject($db,$actor,purchaseMappingInput(),$code);
     purchaseCheck($db->store===$original && !$db->writes && !$db->transaction_opened,'Unsafe mapping scope acceptance: '.$scenario);
 }

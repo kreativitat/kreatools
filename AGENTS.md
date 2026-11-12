@@ -9,3 +9,5 @@
 - Global product accounting may be changed only from the product's owning entity. When `MAIN_PRODUCT_PERENTITY_SHARED` is enabled, product visibility follows native sharing and accounting is stored in the selected entity's `product_perentity` row. Accounts must be active in that entity's current chart.
 
 See `docs/product-accounting.md` for the API, concurrency and native trigger behavior.
+
+- KreaTools 1.10.0 purchase product-link corrections are explicit administrative metadata repairs: only line `fk_product` changes. Do not use draft/revalidate or generic invoice PUT for historical corrections. Preserve stock and financial history; see `docs/purchase-product-links.md`.

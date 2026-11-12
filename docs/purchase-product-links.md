@@ -1,0 +1,13 @@
+# Purchase product-link corrections
+
+`POST /kreatoolsapi/purchaseproductlinks` (KreaTools 1.10.0) corrects an erroneous product identity on existing supplier invoice and supplier order lines. This is a deliberate historical metadata correction, including validated/paid invoices and approved orders. It never drafts, revalidates, reprices or posts a document.
+
+Only an internal authenticated administrator with native product read/write and supplier invoice/order write permissions may call it. Each document must belong directly to the selected company and supplier. Both products must belong to that company. The exact supplier reference must already map to the target product in the visible native supplier-price catalog.
+
+Supply `supplier_id`, `supplier_ref`, `source_product_id`, `target_product_id`, a bounded `reason`, and 1–100 unique `updates` containing `document_type` (`supplier_invoice` or `supplier_order`), `document_id` and `line_id`. `preview` defaults to true. Preview returns raw-row hashes; apply with `preview=false` and the corresponding `expected_hash` on every update. Reconcile unknown outcomes before retrying; an exact replay at the desired state performs no writes. A concurrent change, wrong reference/supplier/entity or unexpected readback rolls back the complete batch.
+
+The only business-table assignment is `fk_product` on the selected line. Native invoice PUT recalculates historical totals, while native supplier-order update cannot change product identity and is draft-only. Therefore this narrow administrative correction deliberately avoids document lifecycle and line modification triggers, which are inappropriate for preserving existing financial/stock evidence. SQL uses fixed tables/columns, validated numeric IDs and escaped strings; no caller-selected SQL is accepted. No schema migration is needed.
+
+Purchase quantities, prices, discounts, taxes, descriptions, supplier references, units, parent totals, status, payments, accounting, receipts and stock history are preserved. This operation does not reconcile inventory or convert package units. Keep private before/after snapshots and original documents outside Git; the server log records actor, company, reason, line identities and hashes. For production, back up affected rows and runtime files before the scoped deployment, verify an authenticated preview, apply the reviewed hash-bound batch once, independently compare all protected fields and repeat preview to confirm no outstanding corrections.
+
+Run `php test/purchase_product_test.php` for synthetic permission, isolation, concurrency, rollback and preservation checks. Never use real financial writes as smoke tests.

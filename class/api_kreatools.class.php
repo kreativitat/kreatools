@@ -15,6 +15,7 @@ require_once DOL_DOCUMENT_ROOT.'/salaries/class/paymentsalary.class.php';
 require_once __DIR__.'/kreatoolsmonthlysettlement.class.php';
 require_once DOL_DOCUMENT_ROOT.'/accountancy/class/accountingaccount.class.php';
 require_once __DIR__.'/kreatoolsproductaccounting.class.php';
+require_once __DIR__.'/kreatoolspurchaseproduct.class.php';
 
 /**
  * KreaTools transactional business operations.
@@ -46,6 +47,28 @@ class KreatoolsApi extends DolibarrApi
             if (!in_array($code, array(400, 403, 409, 500), true)) {
                 dol_syslog(__METHOD__.' unexpected product accounting failure', LOG_ERR);
                 throw new RestException(500, 'Product accounting failed; reconcile state before retrying');
+            }
+            throw new RestException($code, $error->getMessage());
+        }
+    }
+
+    /**
+     * Preview or atomically correct product links on existing purchase records.
+     * Preserves financial values, document status and historical stock evidence.
+     *
+     * @param array $request_data supplier_id, supplier_ref, source_product_id, target_product_id, updates, reason, optional preview
+     * @return array
+     * @url POST purchaseproductlinks
+     */
+    public function purchaseProductLinks($request_data = null)
+    {
+        try {
+            return (new KreaToolsPurchaseProduct($this->db))->execute(DolibarrApiAccess::$user, $request_data);
+        } catch (Throwable $error) {
+            $code = (int) $error->getCode();
+            if (!in_array($code, array(400, 403, 409, 500), true)) {
+                dol_syslog(__METHOD__.' unexpected purchase product correction failure', LOG_ERR);
+                throw new RestException(500, 'Purchase product correction failed; reconcile before retrying');
             }
             throw new RestException($code, $error->getMessage());
         }

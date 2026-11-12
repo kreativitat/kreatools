@@ -1,5 +1,11 @@
 # CHANGELOG KREATOOLS FOR [DOLIBARR ERP CRM](https://www.dolibarr.org)
 
+## [1.10.0] - 2026-11-12
+
+### Added
+- Administrator-only, preview-first purchase product-link correction API for exact supplier references, with entity/permission checks, full-row concurrency hashes, atomic rollback and idempotent readback.
+- Correct only product identities on supplier invoice/order lines; preserve historical amounts, quantities, units, document status, payments, accounting and stock.
+
 ## [1.9.0] - 2026-10-28
 
 ### Added

@@ -41,6 +41,12 @@ class Kreatools extends CommonObject
 {
 	public $db;
 
+	/** @var string Native scheduler failure message. */
+	public $error = '';
+
+	/** @var string Native scheduler outcome. */
+	public $output = '';
+
 	/**
 	 * Constructor for ZSAPISync.
 	 *
@@ -56,29 +62,49 @@ class Kreatools extends CommonObject
 
 	public function updateProductPrices()
 	{
-		$sql = "UPDATE `llxnm_product` AS `p`
+		$this->error = '';
+		$this->output = '';
+
+		global $conf;
+		if (isModEnabled('kreaproducts')) {
+			$this->output = 'Legacy bulk cost refresh skipped: KreaProducts owns automatic cost synchronization.';
+			return 0;
+		}
+
+		$sql = "UPDATE `" . MAIN_DB_PREFIX . "product` AS `p`
                 SET `p`.`cost_price` = (
                     SELECT `d`.`pu_ht`
-                    FROM `llxnm_facture_fourn_det` AS `d`
-                    JOIN `llxnm_facture_fourn` AS `f` ON `d`.`fk_facture_fourn` = `f`.`rowid`
+                    FROM `" . MAIN_DB_PREFIX . "facture_fourn_det` AS `d`
+                    JOIN `" . MAIN_DB_PREFIX . "facture_fourn` AS `f` ON `d`.`fk_facture_fourn` = `f`.`rowid`
                     WHERE `d`.`fk_product` = `p`.`rowid`
                     ORDER BY `f`.`datec` DESC
                     LIMIT 1
                 )
                 WHERE EXISTS (
                     SELECT 1
-                    FROM `llxnm_facture_fourn_det` AS `d`
+                    FROM `" . MAIN_DB_PREFIX . "facture_fourn_det` AS `d`
                     WHERE `d`.`fk_product` = `p`.`rowid`
                 );";
 
-		$this->db->begin();
+		if (!$this->db->begin()) {
+			$this->error = 'Unable to start the product cost-price update transaction.';
+			return -1;
+		}
 		$resql = $this->db->query($sql);
 		if (!$resql) {
 			$this->db->rollback();
-			return -1; // Error
-		} else {
-			$this->db->commit();
-			return 1; // Success
+			$this->error = 'Unable to update product cost prices from supplier purchases.';
+			return -1;
 		}
+
+		$updatedCount = (int) $this->db->affected_rows($resql);
+		if (!$this->db->commit()) {
+			$this->db->rollback();
+			$this->error = 'Unable to commit the product cost-price update.';
+			return -1;
+		}
+
+		$this->output = 'Product cost prices updated: ' . $updatedCount . '.';
+		return 0;
 	}
 }

@@ -1,5 +1,11 @@
 # CHANGELOG KREATOOLS FOR [DOLIBARR ERP CRM](https://www.dolibarr.org)
 
+## [1.10.2] - 2026-12-15
+
+### Fixed
+- Leave automatic product cost ownership to KreaProducts when that module is enabled. The legacy scheduled bulk updater returns native cron success without overwriting allocated disassembly costs or bypassing the automatic-cost setting.
+- Preserve the native cron success/failure contract and configured database prefix for installations without KreaProducts.
+
 ## [1.10.1] - 2026-11-12
 
 ### Added
@@ -19,6 +25,11 @@
 
 ### Fixed
 - Accounting-only changes avoid generic product PUT's multi-price processing and product/price synchronization side effects.
+
+## [1.5.2] - 2026-08-17
+
+### Fixed
+- Return native cron success, preserve the configured database prefix, and validate transaction start and commit for scheduled product cost updates.
 
 ## [1.5.1] - 2026-07-03
 

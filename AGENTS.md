@@ -11,3 +11,9 @@
 See `docs/product-accounting.md` for the API, concurrency and native trigger behavior.
 
 - KreaTools 1.10.1 purchase product-link corrections are explicit administrative metadata repairs: only line `fk_product` changes. Do not use draft/revalidate or generic invoice PUT for historical corrections. Preserve stock and financial history; see `docs/purchase-product-links.md`.
+
+- Product cost ownership: when KreaProducts is enabled, the legacy
+  `Kreatools::updateProductPrices()` job must return native success without
+  executing the raw invoice-price bulk update. KreaProducts owns automatic
+  cost, disassembly allocation and recipe propagation, including when its global
+  automatic setting is disabled. Run `php test/product_cost_owner_test.php`.

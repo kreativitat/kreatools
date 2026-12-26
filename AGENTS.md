@@ -1,5 +1,7 @@
 # KreaTools maintainer instructions
 
+**GitHub privacy** — Never publish private or sensitive information in public GitHub repositories, issues, pull requests or releases. Verify the destination and visibility. Review every outgoing commit, including metadata and files deleted later, plus logs, screenshots and artifacts. Keep secrets out of Git. Use synthetic or sanitized examples. If in doubt, stop publication and report privately without quoting the data. Privacy takes priority over synchronization.
+
 - Target the installed Dolibarr/PHP contract; current transactional APIs are validated on Dolibarr 24 and PHP 8.1. Preserve the descriptor's broader compatibility declarations unless separately reviewed.
 - Use English, existing GPL-3.0-or-later headers, and Kreativität Works <mail@kreativitat.com> for new owned code.
 - Keep credentials, production configuration, database snapshots and business records out of this repository. Sanitized instructions and changelog belong in Git.

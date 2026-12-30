@@ -81,7 +81,7 @@ class modKreaTools extends DolibarrModules
 		$this->editor_url = 'http://kreativitat.com';
 
 		// Possible values for version are: 'development', 'experimental', 'dolibarr', 'dolibarr_deprecated', 'experimental_deprecated' or a version string like 'x.y.z'
-		$this->version = '1.10.2';
+		$this->version = '1.11.0';
 		// Url to the file with your last numberversion of this module
 		//$this->url_last_version = 'http://www.example.com/versionmodule.txt';
 
@@ -125,7 +125,8 @@ class modKreaTools extends DolibarrModules
 			// Set here all hooks context managed by module. To find available hook context, make a "grep -r '>initHooks(' *" on source code. You can also set hook context to 'all'
 				'hooks' => array(
 					'toprightmenu',
-					'productcard'
+					'productcard',
+					'ordercard', 'invoicecard', 'propalcard', 'ordersuppliercard'
 				),
 			// Set this to 1 if features of module are opened to external users
 			'moduleforexternal' => 0,

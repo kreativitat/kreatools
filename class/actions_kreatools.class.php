@@ -102,28 +102,22 @@ class ActionsKreaTools extends CommonHookActions
 	 */
 	public function doActions($parameters, &$object, &$action, $hookmanager)
 	{
-		global $conf, $user, $langs;
+		global $langs;
 
-		$error = 0; // Error counter
-
-		/* print_r($parameters); print_r($object); echo "action: " . $action; */
-		if (in_array($parameters['currentcontext'], array('somecontext1', 'somecontext2'))) {	    // do something only for the context 'somecontext1' or 'somecontext2'
-			// Do what you want here...
-			// You can for example call global vars like $fieldstosearchall to overwrite them, or update database depending on $action and $_POST values.
+		$this->resprints = '';
+		if ($action !== 'kreatoolsdiscount') {
+			return 0;
 		}
-
-		if (!$error) {
-			$this->results = array('myreturn' => 999);
-			$this->resprints = 'A text to show';
-			return 0; // or return 1 to replace standard code
-		} else {
-			$this->errors[] = 'Error message';
-			return -1;
-		}
+		require_once __DIR__.'/kreatoolsglobaldiscount.class.php';
+		$langs->load('kreatools@kreatools');
+		$result = KreaToolsGlobalDiscount::apply($parameters['currentcontext'], $object, $_POST);
+		setEventMessages($langs->trans($result), null, $result === 'KreaToolsDiscountApplied' ? 'mesgs' : 'errors');
+		header('Location: '.dol_sanitizeUrl($_SERVER['PHP_SELF']).'?id='.(int) $object->id, true, 303);
+		exit;
 	}
 
 	/**
-	 * Render module separator on native product card.
+	 * Render the product separator or the draft discount control.
 	 *
 	 * @param array $parameters Hook parameters
 	 * @param CommonObject $object Current object
@@ -133,7 +127,12 @@ class ActionsKreaTools extends CommonHookActions
 	 */
 	public function formObjectOptions($parameters, &$object, &$action, $hookmanager)
 	{
+		$this->resprints = '';
 		if (!$this->isNativeProductCardContext($parameters, $object)) {
+			if (in_array($action, array('', 'view', 'show', null), true)) {
+				require_once __DIR__.'/kreatoolsglobaldiscount.class.php';
+				$this->resprints = KreaToolsGlobalDiscount::render($parameters['currentcontext'], $object);
+			}
 			return 0;
 		}
 

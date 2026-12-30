@@ -137,3 +137,16 @@ KreaToolsLLMProviderError=Provider request failed. Check credentials, endpoint, 
 KreaToolsLLMIncompleteResponse=Provider returned an empty, refused, truncated or unsupported response.
 KreaToolsLLMInvalidJSON=Provider did not return a valid JSON object.
 KreaToolsLLMTransportUnavailable=PHP cURL is required for intelligence requests.
+
+KreaToolsGlobalDiscount=Global discount
+KreaToolsDiscountAdd=Add a discount
+KreaToolsDiscountEmpty=No eligible lines
+KreaToolsDiscountRange=0.01 to 100%%
+KreaToolsDiscountSingle=Apply an additional discount to this line after existing discounts.
+KreaToolsDiscountConfirm=Apply an additional discount to %s lines after existing discounts.
+KreaToolsDiscountDenied=Confirm the additional discount on an editable draft.
+KreaToolsDiscountInvalid=Enter a percentage from 0.01 to 100 with up to two decimal places.
+KreaToolsDiscountStale=The draft has changed. Check the lines before applying another discount.
+KreaToolsDiscountMinimum=The discount could violate a minimum selling price. Check the product prices.
+KreaToolsDiscountFailed=Could not confirm the discount. Check the draft before trying again.
+KreaToolsDiscountApplied=Additional discount applied to the eligible lines.

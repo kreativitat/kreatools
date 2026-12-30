@@ -1,5 +1,12 @@
 # CHANGELOG KREATOOLS FOR [DOLIBARR ERP CRM](https://www.dolibarr.org)
 
+## [1.11.0] - 2026-12-30
+
+### Added
+- Apply an additional global percentage to editable customer orders, standard customer invoices, proposals and supplier orders on Dolibarr 24 with PHP 8.1+. Two successive 10% discounts give 19% off the original price. The action affects current positive product and service lines only. It skips special lines, credits and already free items.
+- Require confirmation and check company, rights, minimum selling prices and draft revisions. Recalculate native line totals in one transaction. No discount field or new table is required.
+- Existing installations should register `ordercard`, `invoicecard`, `propalcard` and `ordersuppliercard` alongside existing KreaTools hooks only where the module is active. Restore the previous hooks before rolling back the files. Previously applied native line discounts remain on the documents.
+
 ## [1.10.2] - 2026-12-15
 
 ### Fixed

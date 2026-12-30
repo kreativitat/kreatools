@@ -109,3 +109,16 @@ DraftMyObjects = Objetos em rascunho
 BoxTitleLatestModifiedMyObjects = Últimos objetos modificados
 MyWidget = Widget
 MyWidgetDescription = Descrição do widget
+
+KreaToolsGlobalDiscount=Desconto global
+KreaToolsDiscountAdd=Adicionar desconto
+KreaToolsDiscountEmpty=Não há linhas elegíveis
+KreaToolsDiscountRange=0,01 a 100%%
+KreaToolsDiscountSingle=Aplicar um desconto adicional a esta linha após os descontos existentes.
+KreaToolsDiscountConfirm=Aplicar um desconto adicional a %s linhas após os descontos existentes.
+KreaToolsDiscountDenied=Confirme o desconto adicional num rascunho que possa editar.
+KreaToolsDiscountInvalid=Introduza uma percentagem entre 0,01 e 100 com até duas casas decimais.
+KreaToolsDiscountStale=O rascunho foi alterado. Verifique as linhas antes de aplicar outro desconto.
+KreaToolsDiscountMinimum=O desconto pode violar um preço mínimo de venda. Verifique os preços dos produtos.
+KreaToolsDiscountFailed=Não foi possível confirmar o desconto. Verifique o rascunho antes de tentar novamente.
+KreaToolsDiscountApplied=Desconto adicional aplicado às linhas elegíveis.
